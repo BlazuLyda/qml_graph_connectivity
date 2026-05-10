@@ -106,3 +106,6 @@ $
 The total loss is the average of the losses across all training graphs, so the total gradient is the average of the gradients across all training graphs.
 
 
+== Results
+
+The accuracy is defined as the fraction of correctly classified graphs, where the predicted label is determined by the sign of the model output (connected if $hat(y) < 0$, disconnected if $hat(y) > 0$). 

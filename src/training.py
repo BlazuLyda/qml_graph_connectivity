@@ -1,8 +1,10 @@
 from dataclasses import dataclass
 import torch
 import numpy as np
+from tqdm.auto import tqdm
 
 from circuit import AnsatzType, CircuitSpec, ConnectivityCircuit, ReuploadingType
+from data_types import Dataset
 
 @dataclass
 class TrainingConfig:
@@ -28,14 +30,30 @@ class TrainingConfig:
 
 @dataclass
 class TrainingResult:
-    final_params: dict
-    loss_history: np.ndarray            # shape (n_epochs,)
-    # train_accuracy_history: np.ndarray  # shape (n_epochs,)
-    # val_accuracy_history: np.ndarray | None
     config: TrainingConfig
+    final_params: dict[str, np.ndarray]
+    loss_history: np.ndarray              # shape (n_epochs,)
+    train_accuracy_history: np.ndarray    # shape (n_epochs,)
+    test_accuracy_history: np.ndarray     # shape (n_epochs,) or zeros if no test set
 
 
-def train(config: TrainingConfig, train_data):
+def _accuracy(circuit: ConnectivityCircuit, params: dict[str, torch.Tensor], graphs: list) -> float:
+    """Fraction of graphs where sign(y_hat) matches the label."""
+    correct = 0
+    for g in graphs:
+        # Use sign of y_hat as prediction
+        pred = +1 if circuit.predict_value(params, g.edges) > 0 else -1
+        if pred == g.label:
+            correct += 1
+    return correct / len(graphs)
+
+
+def train(
+        config: TrainingConfig, 
+        train_data: Dataset,
+        test_data: Dataset | None = None,
+        show_progress: bool = True,
+    ) -> TrainingResult:
 
     # Initialize circuit and parameters
     circuit = ConnectivityCircuit(spec=config.into_circuit_spec())
@@ -45,15 +63,24 @@ def train(config: TrainingConfig, train_data):
     trainable_params = [p for p in params.values() if p.requires_grad]
     optimizer = torch.optim.Adam(trainable_params, lr=config.learning_rate, betas=(config.beta_1, config.beta_2))
 
+    # Statistics through the training process for plotting
     loss_history = np.zeros(config.n_epochs)
+    train_acc_history = np.zeros(config.n_epochs)
+    test_acc_history = np.zeros(config.n_epochs)
 
-    for epoch in range(config.n_epochs):
+    # Progress bar for training epochs
+    epoch_iter = range(config.n_epochs)
+    if show_progress:
+        epoch_iter = tqdm(epoch_iter, desc="Training", unit="epoch")
+
+    # Training loop
+    for epoch in epoch_iter:
         optimizer.zero_grad()
 
         # Forward pass: compute loss over the batch
         losses = []
         for graph in train_data.graphs:
-            y_hat = circuit.qnode(params, graph.edges)
+            y_hat = circuit.predict(params, graph.edges)
             losses.append((y_hat - graph.label) ** 2)
         loss = torch.stack(losses).mean()
 
@@ -61,10 +88,27 @@ def train(config: TrainingConfig, train_data):
         loss.backward()
         optimizer.step()
 
+        # Record statistics for this epoch
         loss_history[epoch] = loss.item()
+        train_acc_history[epoch] = _accuracy(circuit, params, train_data.graphs)
+        if test_data is not None:
+            test_acc_history[epoch] = _accuracy(circuit, params, test_data.graphs)
+
+        # Update the progress bar
+        if show_progress:
+            postfix = {
+                "loss": f"{loss_history[epoch]:.4f}",
+                "train_acc": f"{train_acc_history[epoch]:.3f}",
+            }
+            if test_data is not None:
+                postfix["test_acc"] = f"{test_acc_history[epoch]:.3f}"
+            epoch_iter.set_postfix(postfix) # type: ignore
+
 
     return TrainingResult(
+        config=config,
         final_params={k: v.detach().numpy() for k, v in params.items()},
         loss_history=loss_history,
-        config=config,
+        train_accuracy_history=train_acc_history,
+        test_accuracy_history=test_acc_history,
     )

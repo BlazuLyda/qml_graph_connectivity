@@ -15,11 +15,11 @@ class CircuitSpec:
 
 class ConnectivityCircuit:
     """
-    Call circuit.qnode(params, edges) to get the prediction y_hat for a given graph using pytorch backend + pennylane gradient computation.
+    Call circuit.predict(params, edges) to get the circuit's prediction y_hat as pyTorch scalar with autograd history.
+    Call circuit.predict_value(params, edges) to get the prediction as a plain Python float.
     """
 
     def __init__(self, spec: CircuitSpec, diff_method: str = "adjoint"):
-
         self.n_qubits = spec.n_qubits
         self.n_layers = spec.n_layers
         self.ansatz = spec.ansatz
@@ -28,7 +28,16 @@ class ConnectivityCircuit:
         self.qnode = qml.QNode(self.circuit_fn, self.dev, diff_method=diff_method, interface="torch", cache=True)
 
 
-    def predict(self, params, edges):
+    def predict_value(self, params: dict[str, torch.Tensor], edges: EdgeList) -> float:
+        """Return the prediction y_hat as a plain Python float, with no
+        autograd history. Use this for inference (accuracy computation,
+        final evaluation, plotting predictions)."""
+        with torch.no_grad():
+            y_hat = self.predict(params, edges)
+        return y_hat.item()
+
+
+    def predict(self, params: dict[str, torch.Tensor], edges: EdgeList) -> torch.Tensor:
         """Forward pass: returns y_hat as a torch scalar with autograd history."""
 
         z_list = self.qnode(params["theta"], params["gamma"], edges)
@@ -102,7 +111,7 @@ class ConnectivityCircuit:
         return params
 
 
-    def print_circuit(self, params: dict, edges: EdgeList, output_path: str) -> None:
+    def print_circuit(self, params: dict[str, torch.Tensor], edges: EdgeList, output_path: str) -> None:
         """Render the circuit to a PNG file for debugging."""
         fig, _ = qml.draw_mpl(self.qnode)(params["theta"], params["gamma"], edges)
         fig.savefig(output_path) # type: ignore

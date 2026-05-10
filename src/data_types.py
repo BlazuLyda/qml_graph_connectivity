@@ -1,5 +1,6 @@
 from dataclasses import dataclass
 from enum import Enum
+from typing import Any
 
 class AnsatzType(Enum):
     ONE_AXIS = "rx"     # W = Rx(theta) on each qubit
@@ -23,12 +24,20 @@ EdgeList = tuple[tuple[int, int], ...]   # sorted, deduplicated
 class Graph:
     n_nodes: int
     edges: EdgeList
-    label: int  # +1 connected, -1 disconnected
+    label: int  # -1 connected, +1 disconnected
+
+    @staticmethod
+    def create(n_nodes: int, edges: EdgeList, connected: bool) -> "Graph":
+        label = -1 if connected else +1 # -1 connected, +1 disconnected (assignment convention)
+        return Graph(n_nodes=n_nodes, edges=edges, label=label)
 
     def __post_init__(self):
         assert self.label in (-1, +1)
         for (i, j) in self.edges:
             assert 0 <= i < j < self.n_nodes, "Edges must respect node indexing and be sorted (i < j)"
+    
+    def is_connected(self) -> bool:
+        return self.label == -1
 
 
 @dataclass

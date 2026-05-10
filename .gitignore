@@ -1,1 +1,5 @@
 **/__pycache__/
+
+# Until project is mature ignore results and datasets
+results/
+datasets/
