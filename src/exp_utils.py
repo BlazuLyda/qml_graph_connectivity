@@ -2,104 +2,246 @@
 Library for orchestrating training experiments. Designed for use from a Jupyter notebook.
 
 A typical workflow:
-    from data import load_dataset_split
-    from experiments import run_experiment, save_result, load_result
+    from exp_utils import ExperimentConfig, TrainingRunConfig, TestRunConfig
+    from exp_utils import run_experiment, load_experiment
 
-    train_data, test_data, _ = load_dataset_split("datasets/n4_dense")
-    config = TrainingConfig(...)
-    result = run_experiment(config, train_data, test_data, save_to="results/")
-    plot_training_curves(result)
+    exp_config = ExperimentConfig(
+        name="depth_sweep",
+        description="TWO_AXIS VARIED, L in {2, 3, 4}",
+        train_runs=[TrainingRunConfig("L3", TrainingConfig(...), "n4_dense")],
+        test_runs=[TestRunConfig("L3", train_run_id="L3", dataset_name="n4_dense")],
+    )
+    summary = run_experiment(exp_config, datasets_dir="../datasets", results_dir="../results")
+    _, _, train_results, test_results = load_experiment(f"../results/{summary.experiment_id}")
 """
 
 from __future__ import annotations
 from dataclasses import dataclass, asdict
 from datetime import datetime
 from pathlib import Path
-import hashlib
+from typing import Callable, TypeAlias
 import json
-from typing import TypedDict
+import time
 import numpy as np
+import torch
 
 from data_types import Dataset
 from training import TrainingConfig, TrainingResult, train
-from data import _graph_to_dict, _dict_to_graph
-from circuit import AnsatzType, ReuploadingType
+from circuit import AnsatzType, ReuploadingType, ConnectivityCircuit
+from data import load_dataset_split
+
+
+# ---------------------------------------------------------------------------
+# Type alias
+# ---------------------------------------------------------------------------
+
+# Matches training.train exactly; injectable for testing or future extension.
+TrainFn = Callable[[TrainingConfig, Dataset, "Dataset | None", bool], TrainingResult]
+
+
+# ---------------------------------------------------------------------------
+# Config types  (frozen=True: treat as static specification, do not mutate)
+# ---------------------------------------------------------------------------
+
+@dataclass(frozen=True)
+class TrainingRunConfig:
+    run_id: str               # unique within the experiment; referenced by TestRunConfig
+    training_config: TrainingConfig
+    dataset_name: str         # key under datasets/ directory (e.g. "n4_dense")
+
+    def to_dict(self) -> dict:
+        return {
+            "run_id": self.run_id,
+            "training_config": _config_to_dict(self.training_config),
+            "dataset_name": self.dataset_name,
+        }
+
+    @classmethod
+    def from_dict(cls, d: dict) -> TrainingRunConfig:
+        return cls(
+            run_id=d["run_id"],
+            training_config=_dict_to_config(d["training_config"]),
+            dataset_name=d["dataset_name"],
+        )
+
+
+@dataclass(frozen=True)
+class TestRunConfig:
+    run_id: str               # unique within the experiment
+    train_run_id: str         # references TrainingRunConfig.run_id
+    dataset_name: str         # dataset to evaluate on (test split)
+
+    def to_dict(self) -> dict:
+        return {
+            "run_id": self.run_id,
+            "train_run_id": self.train_run_id,
+            "dataset_name": self.dataset_name,
+        }
+
+    @classmethod
+    def from_dict(cls, d: dict) -> TestRunConfig:
+        return cls(
+            run_id=d["run_id"],
+            train_run_id=d["train_run_id"],
+            dataset_name=d["dataset_name"],
+        )
+
+
+@dataclass(frozen=True)
+class ExperimentConfig:
+    name: str                          # short identifier, used in directory name
+    description: str                   # what is being varied and why
+    train_runs: list[TrainingRunConfig]
+    test_runs: list[TestRunConfig]
+
+    def to_dict(self) -> dict:
+        return {
+            "name": self.name,
+            "description": self.description,
+            "train_runs": [r.to_dict() for r in self.train_runs],
+            "test_runs": [r.to_dict() for r in self.test_runs],
+        }
+
+    @classmethod
+    def from_dict(cls, d: dict) -> ExperimentConfig:
+        return cls(
+            name=d["name"],
+            description=d["description"],
+            train_runs=[TrainingRunConfig.from_dict(r) for r in d["train_runs"]],
+            test_runs=[TestRunConfig.from_dict(r) for r in d["test_runs"]],
+        )
+
+
+# ---------------------------------------------------------------------------
+# Result types
+# ---------------------------------------------------------------------------
+
+@dataclass
+class TrainingRunResult:
+    run_id: str
+    experiment_id: str
+    timestamp: str                       # ISO 8601, start of this training run
+    duration_seconds: float
+    config: TrainingRunConfig
+    final_params: dict[str, np.ndarray]  # empty dict on error
+    loss_history: np.ndarray             # shape (n_epochs,); empty on error
+    train_accuracy_history: np.ndarray   # shape (n_epochs,); empty on error
+    error: str | None                    # None on success; exception message on failure
+
+    def to_dict(self) -> dict:
+        return {
+            "run_id": self.run_id,
+            "experiment_id": self.experiment_id,
+            "timestamp": self.timestamp,
+            "duration_seconds": self.duration_seconds,
+            "config": self.config.to_dict(),
+            "final_params": {k: v.tolist() for k, v in self.final_params.items()},
+            "loss_history": self.loss_history.tolist(),
+            "train_accuracy_history": self.train_accuracy_history.tolist(),
+            "error": self.error,
+        }
+
+    @classmethod
+    def from_dict(cls, d: dict) -> TrainingRunResult:
+        return cls(
+            run_id=d["run_id"],
+            experiment_id=d["experiment_id"],
+            timestamp=d["timestamp"],
+            duration_seconds=d["duration_seconds"],
+            config=TrainingRunConfig.from_dict(d["config"]),
+            final_params={k: np.array(v) for k, v in d["final_params"].items()},
+            loss_history=np.array(d["loss_history"]),
+            train_accuracy_history=np.array(d["train_accuracy_history"]),
+            error=d["error"],
+        )
 
 
 @dataclass
-class ExperimentResult:
-    """A single training run, fully self-describing for reproducibility."""
+class TestRunResult:
+    run_id: str
     experiment_id: str
-    timestamp: str                  # ISO 8601
-    config: TrainingConfig
-    train_data: Dataset             # echoed back for traceability
-    test_data: Dataset | None
-    training_result: TrainingResult
+    timestamp: str
+    duration_seconds: float
+    config: TestRunConfig
+    n_correct: int    # 0 on error
+    n_total: int      # 0 on error
+    accuracy: float   # 0.0 on error
+    error: str | None
+
+    def to_dict(self) -> dict:
+        return {
+            "run_id": self.run_id,
+            "experiment_id": self.experiment_id,
+            "timestamp": self.timestamp,
+            "duration_seconds": self.duration_seconds,
+            "config": self.config.to_dict(),
+            "n_correct": self.n_correct,
+            "n_total": self.n_total,
+            "accuracy": self.accuracy,
+            "error": self.error,
+        }
+
+    @classmethod
+    def from_dict(cls, d: dict) -> TestRunResult:
+        return cls(
+            run_id=d["run_id"],
+            experiment_id=d["experiment_id"],
+            timestamp=d["timestamp"],
+            duration_seconds=d["duration_seconds"],
+            config=TestRunConfig.from_dict(d["config"]),
+            n_correct=d["n_correct"],
+            n_total=d["n_total"],
+            accuracy=d["accuracy"],
+            error=d["error"],
+        )
 
 
-def _config_hash(config: TrainingConfig) -> str:
-    """Short hash of the config — used for unique IDs."""
-    config_dict = _config_to_dict(config)
-    h = hashlib.sha256(json.dumps(config_dict, sort_keys=True).encode())
-    return h.hexdigest()[:8]
+@dataclass
+class ExperimentSummary:
+    experiment_id: str        # "{name}_{YYYYMMDD_HHMMSS}"
+    experiment_name: str
+    scheduled_time: str       # ISO 8601, start of run_experiment call
+    duration_seconds: float   # wall time for the full experiment
+    n_train_runs: int
+    n_test_runs: int
+    n_train_errors: int
+    n_test_errors: int
+    failed_train_run_ids: list[str]
+    failed_test_run_ids: list[str]
+
+    def to_dict(self) -> dict:
+        return asdict(self)
+
+    @classmethod
+    def from_dict(cls, d: dict) -> ExperimentSummary:
+        return cls(**d)
 
 
-def _make_experiment_id(config: TrainingConfig, dataset_name: str) -> str:
-    timestamp = datetime.now().strftime("%Y%m%d_%H%M%S")
-    return f"{timestamp}_{dataset_name}_{_config_hash(config)}"
+# ---------------------------------------------------------------------------
+# Serializable union type + utility
+# ---------------------------------------------------------------------------
+
+# All dataclasses in this module that implement to_dict() / from_dict().
+DictSerializable: TypeAlias = (
+    TrainingRunConfig
+    | TestRunConfig
+    | ExperimentConfig
+    | TrainingRunResult
+    | TestRunResult
+    | ExperimentSummary
+)
 
 
-def run_experiment(
-    config: TrainingConfig,
-    train_data: Dataset,
-    test_data: Dataset | None = None,
-    save_dir: str | Path | None = None,
-    show_progress: bool = True,
-    verbose: bool = True,
-) -> ExperimentResult:
-    """Train a model with the given config on the given data.
-
-    If save_dir is provided, the result is written to
-    save_dir/{experiment_id}.json. Returns the result either way.
-    """
-    experiment_id = _make_experiment_id(config, train_data.name)
-    timestamp = datetime.now().isoformat(timespec="seconds")
-
-    if verbose:
-        print(f"[{experiment_id}] Training on {train_data.name} "
-              f"({len(train_data.graphs)} graphs), {config.n_epochs} epochs...")
-
-    training_result = train(config, train_data, test_data, show_progress=show_progress)
-
-    result = ExperimentResult(
-        experiment_id=experiment_id,
-        timestamp=timestamp,
-        config=config,
-        train_data=train_data,
-        test_data=test_data,
-        training_result=training_result,
-    )
-
-    if verbose:
-        final_train_acc = training_result.train_accuracy_history[-1]
-        final_test_acc = (training_result.test_accuracy_history[-1] if test_data is not None else None)
-        msg = f"[{experiment_id}] Done. Final loss = {training_result.loss_history[-1]:.4f}, "
-        msg += f"train acc = {final_train_acc:.3f}"
-        if final_test_acc is not None:
-            msg += f", test acc = {final_test_acc:.3f}"
-        print(msg)
-
-    if save_dir is not None:
-        save_dir = Path(save_dir)
-        save_dir.mkdir(parents=True, exist_ok=True)
-        save_result(result, save_dir / f"{experiment_id}.json")
-        if verbose:
-            print(f"[{experiment_id}] Saved to {save_dir / f'{experiment_id}.json'}")
-
-    return result
+def write_json(obj: DictSerializable, path: Path | str) -> None:
+    """Serialize obj.to_dict() to a JSON file with 2-space indentation."""
+    Path(path).write_text(json.dumps(obj.to_dict(), indent=2))
 
 
-# --- Serialization ---
+# ---------------------------------------------------------------------------
+# Internal: TrainingConfig serialization
+# TrainingConfig lives in training.py (unchanged), so its serialization
+# helpers live here as private module-level functions.
+# ---------------------------------------------------------------------------
 
 def _config_to_dict(config: TrainingConfig) -> dict:
     d = asdict(config)
@@ -109,75 +251,323 @@ def _config_to_dict(config: TrainingConfig) -> dict:
 
 
 def _dict_to_config(d: dict) -> TrainingConfig:
-    d = dict(d)  # copy
+    d = dict(d)
     d["ansatz"] = AnsatzType(d["ansatz"])
     d["reuploading"] = ReuploadingType(d["reuploading"])
     return TrainingConfig(**d)
 
 
-def _dataset_to_dict(dataset: Dataset) -> dict:
-    return {
-        "name": dataset.name,
-        "graphs": [_graph_to_dict(g) for g in dataset.graphs],
-        "metadata": dataset.metadata,
-    }
+def _make_experiment_id(name: str) -> str:
+    timestamp = datetime.now().strftime("%Y%m%d_%H%M%S")
+    return f"{name}_{timestamp}"
 
 
-def _dict_to_dataset(d: dict) -> Dataset:
-    return Dataset(
-        name=d["name"],
-        graphs=[_dict_to_graph(g) for g in d["graphs"]],
-        metadata=d["metadata"],
+# ---------------------------------------------------------------------------
+# Worker functions
+#
+# These are defined at module level (not as closures or lambdas) so that they
+# are picklable by Python's multiprocessing machinery. This is the key
+# structural requirement for process-level parallelism: when max_workers > 1
+# is implemented, run_experiment will submit these functions directly to
+# concurrent.futures.ProcessPoolExecutor without any changes to their bodies.
+#
+# Each function is self-contained: it receives everything it needs as plain
+# arguments, does its work, absorbs any exception into the result's error
+# field, and returns a fully-populated result object. The caller
+# (run_experiment) is responsible only for logging, file I/O, and bookkeeping.
+# Keeping computation and orchestration separate makes both easier to test and
+# extend.
+# ---------------------------------------------------------------------------
+
+def _execute_training_run(
+    run_cfg: TrainingRunConfig,
+    experiment_id: str,
+    datasets_dir: Path,
+    train_fn: TrainFn,
+    show_progress: bool,
+) -> TrainingRunResult:
+    # train_fn is injected rather than calling training.train directly so that
+    # tests can substitute a fast mock without touching PennyLane or PyTorch.
+    timestamp = datetime.now().isoformat(timespec="seconds")
+    t_start = time.monotonic()
+    try:
+        train_data, _, _ = load_dataset_split(datasets_dir / run_cfg.dataset_name)
+        result = train_fn(run_cfg.training_config, train_data, None, show_progress)
+        return TrainingRunResult(
+            run_id=run_cfg.run_id,
+            experiment_id=experiment_id,
+            timestamp=timestamp,
+            duration_seconds=time.monotonic() - t_start,
+            config=run_cfg,
+            final_params=result.final_params,
+            loss_history=result.loss_history,
+            train_accuracy_history=result.train_accuracy_history,
+            error=None,
+        )
+    except Exception as e:
+        return TrainingRunResult(
+            run_id=run_cfg.run_id,
+            experiment_id=experiment_id,
+            timestamp=timestamp,
+            duration_seconds=time.monotonic() - t_start,
+            config=run_cfg,
+            final_params={},
+            loss_history=np.array([]),
+            train_accuracy_history=np.array([]),
+            error=f"{type(e).__name__}: {e}",
+        )
+
+
+def _execute_test_run(
+    run_cfg: TestRunConfig,
+    experiment_id: str,
+    datasets_dir: Path,
+    trained_params: dict[str, dict[str, np.ndarray]],
+    train_errors: dict[str, str],
+    train_cfg_by_id: dict[str, TrainingRunConfig],
+) -> TestRunResult:
+    # trained_params and train_errors are produced by the training phase and
+    # passed in explicitly. This makes the data-flow visible and keeps the
+    # function free of shared mutable state — a prerequisite for safe
+    # parallelism. The function is responsible for detecting whether its
+    # upstream training run failed and turning that into a graceful error
+    # result rather than propagating an exception to the orchestrator.
+    timestamp = datetime.now().isoformat(timespec="seconds")
+    t_start = time.monotonic()
+    try:
+        train_run_id = run_cfg.train_run_id
+        if train_run_id in train_errors:
+            raise RuntimeError(
+                f"referenced training run '{train_run_id}' failed: {train_errors[train_run_id]}"
+            )
+        _, test_data, _ = load_dataset_split(datasets_dir / run_cfg.dataset_name)
+        circuit = ConnectivityCircuit(
+            spec=train_cfg_by_id[train_run_id].training_config.into_circuit_spec()
+        )
+        # final_params are stored as numpy arrays; convert back to torch tensors
+        # for predict_value. No grad needed: predict_value runs under no_grad.
+        params = {k: torch.as_tensor(v) for k, v in trained_params[train_run_id].items()}
+        n_correct = sum(
+            1 for g in test_data.graphs
+            if (1 if circuit.predict_value(params, g.edges) > 0 else -1) == g.label
+        )
+        n_total = len(test_data.graphs)
+        return TestRunResult(
+            run_id=run_cfg.run_id,
+            experiment_id=experiment_id,
+            timestamp=timestamp,
+            duration_seconds=time.monotonic() - t_start,
+            config=run_cfg,
+            n_correct=n_correct,
+            n_total=n_total,
+            accuracy=n_correct / n_total,
+            error=None,
+        )
+    except Exception as e:
+        return TestRunResult(
+            run_id=run_cfg.run_id,
+            experiment_id=experiment_id,
+            timestamp=timestamp,
+            duration_seconds=time.monotonic() - t_start,
+            config=run_cfg,
+            n_correct=0,
+            n_total=0,
+            accuracy=0.0,
+            error=f"{type(e).__name__}: {e}",
+        )
+
+
+# ---------------------------------------------------------------------------
+# Validation
+# ---------------------------------------------------------------------------
+
+def _validate(config: ExperimentConfig, datasets_dir: Path) -> None:
+    train_ids = [r.run_id for r in config.train_runs]
+    assert len(train_ids) == len(set(train_ids)), \
+        f"duplicate train run_ids: {[x for x in train_ids if train_ids.count(x) > 1]}"
+
+    test_ids = [r.run_id for r in config.test_runs]
+    assert len(test_ids) == len(set(test_ids)), \
+        f"duplicate test run_ids: {[x for x in test_ids if test_ids.count(x) > 1]}"
+
+    train_id_set = set(train_ids)
+    for t in config.test_runs:
+        assert t.train_run_id in train_id_set, \
+            f"test run '{t.run_id}' references unknown train run '{t.train_run_id}'"
+
+    for r in config.train_runs:
+        path = datasets_dir / r.dataset_name
+        assert path.exists(), f"train run '{r.run_id}': dataset not found at {path}"
+
+    for r in config.test_runs:
+        path = datasets_dir / r.dataset_name
+        assert path.exists(), f"test run '{r.run_id}': dataset not found at {path}"
+
+
+# ---------------------------------------------------------------------------
+# Orchestration
+# ---------------------------------------------------------------------------
+
+def run_experiment(
+    config: ExperimentConfig,
+    datasets_dir: str | Path,
+    results_dir: str | Path,
+    train_fn: TrainFn = train,
+    max_workers: int | None = None,
+    show_progress: bool = True,
+    verbose: bool = True,
+) -> ExperimentSummary:
+    """Run all training and test runs defined in config.
+
+    Structure
+    ---------
+    The experiment is split into two sequential phases:
+
+      Training phase — all TrainingRunConfigs are executed (via
+      _execute_training_run). Runs within this phase are independent of each
+      other and will be parallelised via ProcessPoolExecutor when max_workers
+      > 1 is implemented.
+
+      Test phase — all TestRunConfigs are executed (via _execute_test_run)
+      after the training phase completes. Test runs depend on trained model
+      parameters from the training phase, so the two phases must stay
+      sequential relative to each other. Test runs within the phase are
+      mutually independent and will be parallelised alongside training runs.
+
+    Each run result is written to disk immediately after it completes so that
+    partial results are recoverable if the process is interrupted. The
+    experiment_summary.json is written last, once all runs have finished.
+
+    Individual run failures are caught inside the worker functions and stored
+    in the result's error field. They are never re-raised here, so one bad
+    run never aborts the rest of the experiment.
+
+    train_fn is injected rather than hard-coded so tests can substitute a
+    fast mock; pass training.train (the default) for real experiments.
+    """
+    if max_workers is not None and max_workers > 1:
+        raise NotImplementedError(
+            "Parallel execution (max_workers > 1) is not yet implemented. "
+            "Use max_workers=None or max_workers=1 for sequential execution."
+        )
+
+    datasets_dir = Path(datasets_dir)
+    results_dir  = Path(results_dir)
+
+    _validate(config, datasets_dir)
+
+    experiment_id  = _make_experiment_id(config.name)
+    scheduled_time = datetime.now().isoformat(timespec="seconds")
+    wall_start     = time.monotonic()
+
+    exp_dir = results_dir / experiment_id
+    exp_dir.mkdir(parents=True, exist_ok=True)
+    write_json(config, exp_dir / "experiment_config.json")
+
+    if verbose:
+        print(f"[{experiment_id}] Starting experiment '{config.name}' — "
+              f"{len(config.train_runs)} train run(s), {len(config.test_runs)} test run(s).")
+
+    # --- Training phase ---
+    trained_params: dict[str, dict[str, np.ndarray]] = {}
+    train_errors: dict[str, str] = {}
+    n = len(config.train_runs)
+
+    for i, run_cfg in enumerate(config.train_runs, 1):
+        if verbose:
+            print(f"[{experiment_id}] ▶ train run '{run_cfg.run_id}' ({i}/{n})...")
+
+        run_result = _execute_training_run(
+            run_cfg, experiment_id, datasets_dir, train_fn, show_progress,
+        )
+
+        if run_result.error:
+            train_errors[run_cfg.run_id] = run_result.error
+            if verbose:
+                print(f"[{experiment_id}] ✗ train run '{run_cfg.run_id}' "
+                      f"failed: {run_result.error}")
+        else:
+            trained_params[run_cfg.run_id] = run_result.final_params
+            if verbose:
+                last_acc = (run_result.train_accuracy_history[-1]
+                            if len(run_result.train_accuracy_history) > 0 else float("nan"))
+                print(f"[{experiment_id}] ✓ train run '{run_cfg.run_id}' done in "
+                      f"{run_result.duration_seconds:.1f}s — train acc: {last_acc:.3f}")
+
+        write_json(run_result, exp_dir / f"train_{run_cfg.run_id}.json")
+
+    # --- Test phase ---
+    test_errors: list[str] = []
+    train_cfg_by_id = {r.run_id: r for r in config.train_runs}
+
+    for run_cfg in config.test_runs:
+        run_result_t = _execute_test_run(
+            run_cfg, experiment_id, datasets_dir,
+            trained_params, train_errors, train_cfg_by_id,
+        )
+
+        if run_result_t.error:
+            test_errors.append(run_cfg.run_id)
+            if verbose:
+                print(f"[{experiment_id}] ✗ test run '{run_cfg.run_id}' "
+                      f"failed: {run_result_t.error}")
+        elif verbose:
+            print(f"[{experiment_id}] ✓ test run '{run_cfg.run_id}' — "
+                  f"acc: {run_result_t.accuracy:.3f} "
+                  f"({run_result_t.n_correct}/{run_result_t.n_total})")
+
+        write_json(run_result_t, exp_dir / f"test_{run_cfg.run_id}.json")
+
+    # --- Summary ---
+    summary = ExperimentSummary(
+        experiment_id=experiment_id,
+        experiment_name=config.name,
+        scheduled_time=scheduled_time,
+        duration_seconds=time.monotonic() - wall_start,
+        n_train_runs=len(config.train_runs),
+        n_test_runs=len(config.test_runs),
+        n_train_errors=len(train_errors),
+        n_test_errors=len(test_errors),
+        failed_train_run_ids=list(train_errors.keys()),
+        failed_test_run_ids=test_errors,
+    )
+    write_json(summary, exp_dir / "experiment_summary.json")
+
+    if verbose:
+        print(f"[{experiment_id}] Experiment done in {summary.duration_seconds:.1f}s. "
+              f"Errors: {summary.n_train_errors} train, {summary.n_test_errors} test. "
+              f"Results in {exp_dir}")
+
+    return summary
+
+
+def load_experiment(
+    experiment_dir: str | Path,
+) -> tuple[ExperimentConfig, ExperimentSummary, list[TrainingRunResult], list[TestRunResult]]:
+    """Load all results from a completed experiment directory.
+
+    Returns (config, summary, train_results, test_results) in the order
+    declared in ExperimentConfig. Asserts that all expected files are present.
+    """
+    experiment_dir = Path(experiment_dir)
+
+    config  = ExperimentConfig.from_dict(
+        json.loads((experiment_dir / "experiment_config.json").read_text())
+    )
+    summary = ExperimentSummary.from_dict(
+        json.loads((experiment_dir / "experiment_summary.json").read_text())
     )
 
+    train_results = []
+    for run_cfg in config.train_runs:
+        path = experiment_dir / f"train_{run_cfg.run_id}.json"
+        assert path.exists(), f"missing train result file: {path}"
+        train_results.append(TrainingRunResult.from_dict(json.loads(path.read_text())))
 
-class Result(TypedDict):
-    experiment_id: str
-    timestamp: str
-    config: dict
-    train_data: dict
-    test_data: dict | None
-    training_result: dict
+    test_results = []
+    for run_cfg in config.test_runs:
+        path = experiment_dir / f"test_{run_cfg.run_id}.json"
+        assert path.exists(), f"missing test result file: {path}"
+        test_results.append(TestRunResult.from_dict(json.loads(path.read_text())))
 
-
-def save_result(result: ExperimentResult, path: str | Path) -> None:
-    output = {
-        "experiment_id": result.experiment_id,
-        "timestamp": result.timestamp,
-        "config": _config_to_dict(result.config),
-        "train_data": _dataset_to_dict(result.train_data),
-        "test_data": (_dataset_to_dict(result.test_data) if result.test_data is not None else None),
-        "training_result": {
-            "final_params": {k: v.tolist() for k, v in result.training_result.final_params.items()},
-            "loss_history": result.training_result.loss_history.tolist(),
-            "train_accuracy_history": result.training_result.train_accuracy_history.tolist(),
-            "test_accuracy_history": result.training_result.test_accuracy_history.tolist(),
-        },
-    }
-    Path(path).write_text(json.dumps(output, indent=2))
-
-
-def load_result(path: str | Path) -> ExperimentResult:
-    d = json.loads(Path(path).read_text())
-
-    config = _dict_to_config(d["config"])
-    train_data = _dict_to_dataset(d["train_data"])
-    test_data = _dict_to_dataset(d["test_data"]) if d["test_data"] is not None else None
-
-    tr = d["training_result"]
-    training_result = TrainingResult(
-        config=config,
-        final_params={k: np.array(v) for k, v in tr["final_params"].items()},
-        loss_history=np.array(tr["loss_history"]),
-        train_accuracy_history=np.array(tr["train_accuracy_history"]),
-        test_accuracy_history=np.array(tr["test_accuracy_history"]),
-    )
-
-    return ExperimentResult(
-        experiment_id=d["experiment_id"],
-        timestamp=d["timestamp"],
-        config=config,
-        train_data=train_data,
-        test_data=test_data,
-        training_result=training_result,
-    )
+    return config, summary, train_results, test_results
