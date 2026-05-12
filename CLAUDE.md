@@ -21,7 +21,7 @@ nodes does not change the output.
 **Implementation:** PennyLane for the quantum circuit, PyTorch as the
 autograd/optimizer backend (via `interface="torch"`), NetworkX for graph
 generation, NumPy for everything classical, Matplotlib for plots, tqdm for
-training progress display.
+sequential training progress display.
 
 ## 2. Theoretical Background
 
@@ -31,8 +31,7 @@ The circuit consists of L layers, each a composition of:
 1. An **encoding block M** that injects graph information.
 2. A **variational block W_j(θ_j)** with trainable parameters.
 
-Initial state: |+⟩^⊗n (Hadamard on each qubit, breaking the trivial fixed
-point of the diagonal encoding).
+Initial state: |+⟩^⊗n (Hadamard on each qubit).
 
 ### Encoding block
 
@@ -67,28 +66,20 @@ $$ \langle O \rangle = \frac{1}{n} \sum_i \langle \sigma_z^i \rangle \in [-1, 1]
 The model output is:
 $$ \hat{y} = a \cdot \langle O \rangle + b $$
 
-where `a, b` are trainable scalars. This is materially important, not
-cosmetic: the average magnetization for shallow circuits has compressed
-dynamic range, so without affine rescaling the quantum parameters would
-have to do double duty (shaping the decision boundary AND scaling to match
-±1 labels). The affine layer decouples these concerns, yielding
-substantially better convergence.
+where `a, b` are trainable scalars. This decouples the decision boundary from
+scaling, yielding substantially better convergence than raw ⟨O⟩.
 
-### Theoretical framing (from project brief PDF)
+### Theoretical framing
 
-The expectation value can be expressed as a generalized multivariate Fourier
-series in the graph adjacency entries. Frequencies are set by the encoding,
-coefficients by the variational unitary and observable. Increasing depth
-expands the achievable frequency spectrum (more "expressivity"). This motivates
-the comparison of different L values and the FIXED vs VARIED encoding choice.
+The expectation value is a generalized multivariate Fourier series in the
+adjacency entries. Increasing depth expands the achievable frequency spectrum
+(more expressivity). This motivates comparing different L values and the
+FIXED vs VARIED encoding choice.
 
-Permutation equivariance proof (Theory Question 1d in the brief): M and W_j
-are each equivariant under qubit permutations — M because H_G depends only
-on the edge set (permuted equivariantly), W_j because the shared parameter
-makes ⊗_i R_x(θ_j) commute with any permutation operator. The composition
-is therefore equivariant; combined with the symmetric observable, the full
-model is permutation-INVARIANT (which is the right property for a
-graph-level task).
+Permutation equivariance (Theory Question 1d): M and W_j are each equivariant
+under qubit permutations — M because H_G depends only on the edge set, W_j
+because shared parameters make ⊗_i R_x(θ_j) commute with any permutation.
+Combined with the symmetric observable, the full model is permutation-INVARIANT.
 
 ## 3. Circuit Implementation
 
@@ -99,24 +90,18 @@ The circuit lives in `circuit.py`, class `ConnectivityCircuit`. Key points:
 - `qml.device("default.qubit", wires=n_qubits)` — one device per circuit instance.
 - `qml.QNode(self.circuit_fn, dev, diff_method=diff_method, interface="torch")`
   — built once, reused across all forward passes. (`diff_method` defaults to `"adjoint"`.)
-- `interface="torch"` is the bridge: PennyLane registers a `torch.autograd.Function`
-  so that `loss.backward()` flows gradients into both quantum and classical params.
 
 ### Per-layer code structure
 
 ```python
-# Inside the QNode:
 for q in range(n_qubits):
-    qml.Hadamard(wires=q)  # |+⟩^⊗n init
+    qml.Hadamard(wires=q)
 
 for j in range(n_layers):
-    # Encoding: M_j with angle = -2 * gamma[j]
     angle = -2.0 * gamma[j]
     for (i, k) in edges:
         qml.IsingZZ(angle, wires=[i, k])
-
-    # Variational: shared theta across qubits
-    thetas = self.get_theta_for_layer(j, theta)  # → list of 0-d tensors
+    thetas = self.get_theta_for_layer(j, theta)
     for q in range(n_qubits):
         qml.RX(thetas[0], wires=q)
         if ansatz == AnsatzType.TWO_AXIS:
@@ -138,25 +123,20 @@ return [qml.expval(qml.Z(wires=i)) for i in range(n_qubits)]
 }
 ```
 
-`gamma` is always in the dict for code uniformity; `requires_grad` is the
-single source of truth for what gets optimized. The optimizer is built over
-`[p for p in params.values() if p.requires_grad]`, so non-trainable params
-are simply not touched.
+`gamma` is always present; `requires_grad` is the single source of truth for
+what gets optimized. The optimizer is built over
+`[p for p in params.values() if p.requires_grad]`.
 
 ### Forward and inference helpers
 
-- `circuit.predict(params, edges) -> torch.Tensor`
-  — full forward pass with autograd. Returns ŷ as a scalar tensor.
-- `circuit.predict_value(params, edges) -> float`
-  — wraps `predict` in `torch.no_grad()` and unwraps with `.item()`.
-  Use for accuracy computation, plotting, anything not in the training loop.
+- `circuit.predict(params, edges) -> torch.Tensor` — forward pass with autograd.
+- `circuit.predict_value(params, edges) -> float` — wraps `predict` in
+  `torch.no_grad()`. Use for accuracy computation, plotting.
 
 ### Type annotation suppression
 
-PennyLane's gate type stubs don't declare torch.Tensor support, so type checkers
-complain on `qml.RX(tensor, wires=q)`. The encoding and variational layer methods
-carry `@typing.no_type_check` decorators (not a file-level pragma) to suppress these
-warnings. This is a known PennyLane limitation; the gates do accept tensors at runtime.
+PennyLane gate stubs don't declare `torch.Tensor` support. Encoding and
+variational layer methods carry `@typing.no_type_check` decorators.
 
 ## 4. Training
 
@@ -164,61 +144,25 @@ The training module is `training.py`.
 
 ### Loss
 
-MSE on ±1 labels:
-$$ \mathcal{L} = \frac{1}{N} \sum_k (y_k - \hat{y}_k)^2 $$
+MSE on ±1 labels: $\mathcal{L} = \frac{1}{N} \sum_k (y_k - \hat{y}_k)^2$
 
-Chosen over BCE because:
-- Output range is naturally [-1, 1] with ±1 targets (no sigmoid needed).
-- No log-saturation issues (well-conditioned gradients everywhere).
-- Cleaner interaction with parameter-shift gradients should that be needed.
-
-BCE-with-sigmoid is the planned ablation but not yet implemented.
+Full-batch GD — datasets are small enough that minibatching adds no benefit.
 
 ### Optimizer
 
-PyTorch's `torch.optim.Adam`. Default hyperparameters in `TrainingConfig`:
-- `learning_rate = 0.05` (typical for VQCs; quantum gradients are bounded so
-  higher LR than classical NNs is fine)
-- `beta_1 = 0.9`, `beta_2 = 0.999` (defaults)
+PyTorch `torch.optim.Adam`. Defaults: `learning_rate=0.05`, `beta_1=0.9`,
+`beta_2=0.999`.
 
 ### Gradient computation
 
-`diff_method="adjoint"` on the QNode. PyTorch's autograd handles the chain
-rule across the quantum/classical boundary automatically — call
-`loss.backward()` and gradients populate `.grad` on every leaf tensor with
-`requires_grad=True`, including those flowing through the QNode.
+`diff_method="adjoint"` on the QNode. `loss.backward()` flows gradients
+through the quantum/classical boundary automatically.
 
-For hardware comparison runs, swap to `diff_method="parameter-shift"`. The
-two methods give identical gradients in expectation; only the cost model
-differs (adjoint: one statevector backward pass; parameter-shift: 2P
-circuit evaluations).
+### Epoch callback
 
-### Accuracy
-
-```python
-def _accuracy(circuit, params, graphs):
-    correct = 0
-    for g in graphs:
-        pred = +1 if circuit.predict_value(params, g.edges) > 0 else -1
-        if pred == g.label:
-            correct += 1
-    return correct / len(graphs)
-```
-
-Computed once per epoch on the full train and test sets. `predict_value`
-uses `torch.no_grad()` so this is fast (no autograd graph construction).
-
-### Training loop structure (one epoch)
-
-1. `optimizer.zero_grad()`
-2. For each graph, compute `(label - ŷ)²` and stack.
-3. `loss = stacked.mean()`
-4. `loss.backward()` — PennyLane runs adjoint diff once per QNode call in the graph
-5. `optimizer.step()`
-6. Record loss, train accuracy, test accuracy.
-
-Full-batch GD (no minibatching) — datasets are small enough that minibatching
-adds no benefit. tqdm progress bar shows running loss and accuracies.
+`train()` accepts an optional `epoch_callback: EpochCallback | None` — a
+`Callable[[int, float, float], None]` fired as `(epoch_idx, loss, train_acc)`
+at the end of each epoch. Used by `exp_utils` for per-epoch reporting hooks.
 
 ## 5. Data Generation
 
@@ -237,129 +181,110 @@ standard matrix of 6 datasets:
 Each dataset is 120 train + 40 test graphs. Class balance is enforced
 (50/50) via rejection sampling.
 
-### Generation procedure
-
-- Erdős–Rényi G(n, p): each edge included independently with probability p.
-- Edges are sampled directly from a numpy.random.Generator (NOT via networkx's
-  seed argument, for clean reproducibility).
-- Connectivity check via `nx.is_connected`.
-- Rejection-sample until 50/50 balance is achieved (with safety limit on
-  total attempts).
-
 ### On-disk format
 
 Each dataset lives in `datasets/<name>/`:
 - `spec.json` — the DatasetSpec
 - `train.json` — list of `{n_nodes, edges, label}`
 - `test.json` — same
-- `statistics.json` — class balance, mean diameter (conditional on connectedness), mean edge count
+- `statistics.json` — `generated_at` (ISO timestamp), class balance,
+  `mean_diameter_when_connected`, mean edge count
 
 Run `python data.py` from project root to (re)generate the full matrix.
 
-### Caveats
-
-- Diameter is undefined for disconnected graphs. Stats report
-  `mean_diameter_when_connected`, conditional on connectedness.
-- For very large or very small p, rejection sampling can fail (one class
-  becomes nearly impossible). The current p values are tuned to work but
-  may need adjustment if dataset specs change.
-
 ## 6. Code Style and Conventions
-
-The codebase follows these conventions throughout:
 
 1. **Functional + class hybrid.** Stateful things are classes
    (`ConnectivityCircuit` owns the qnode and device). Stateless things are
    functions (`train`, `generate_dataset`, accuracy computation, plotting).
 
-2. **Asserts over exceptions.** This is experiment code, not application
-   code. Invalid inputs trigger asserts with brief messages. No elaborate
-   error handling.
+2. **Asserts over exceptions.** Invalid inputs trigger asserts. No elaborate
+   error handling — this is experiment code.
 
 3. **Typed dataclasses for compound data.** Anything that's a 3+ field tuple
-   becomes a `@dataclass`. Enums for finite choice sets (AnsatzType, etc.).
-   `frozen=True` on dataclasses that represent static specs.
+   becomes a `@dataclass`. Enums for finite choice sets. `frozen=True` on
+   dataclasses that represent static specs.
 
-4. **Dimension assertions on numpy/torch arrays.** When passing arrays
-   between functions, shape is asserted at boundaries. Example:
-   `assert theta.shape == (n_layers, thetas_per_layer)` before use.
+4. **Dimension assertions on numpy/torch arrays.** Shape is asserted at
+   boundaries: `assert theta.shape == (n_layers, thetas_per_layer)`.
 
-5. **One source of truth.** No redundant configuration. Trainability is
-   encoded in `requires_grad`, not in a separate set of trainable keys.
-   Parameter shapes derive from `CircuitSpec` via helper methods on enums.
+5. **One source of truth.** Trainability encoded in `requires_grad`, not a
+   separate key set. Parameter shapes derive from `CircuitSpec`.
 
-6. **Logging at the experiment layer.** Lower-level modules (circuit,
-   training) don't print or log to disk; that's the experiments module's job.
-   The one exception is the tqdm progress bar in `train()`, which is opt-in
-   via `show_progress=True`.
+6. **Logging at the experiment layer.** `circuit.py` and `training.py` don't
+   print. `exp_utils` prints per-run completion lines and the final summary.
+   The tqdm progress bar in `train()` is opt-in via `show_progress=True` and
+   is only used in sequential mode.
 
-## 7. Libraries
+## 7. Environment
 
-- **pennylane** — quantum circuit construction and simulation. Device:
-  `default.qubit`. Diff method: `adjoint`.
-- **pytorch** — autograd backend (via PennyLane's `interface="torch"`) and
-  optimizer (`torch.optim.Adam`).
-- **numpy** — everything classical: arrays, RNG (`np.random.default_rng`),
-  statistics.
-- **networkx** — graph generation reference (Erdős–Rényi) and connectivity
-  checks.
-- **matplotlib.pyplot** — plotting in the notebook.
-- **tqdm** (from `tqdm.auto`) — progress bars; works in both Jupyter and
-  terminal.
-- Standard library: `dataclasses`, `enum`, `pathlib`, `json`, `hashlib`,
-  `datetime`.
+All Python commands must use the project virtualenv:
 
-## 8. Module Layout
+```
+/home/blaze/.venvs/pennylane/bin/python3
+```
+
+In the terminal: prefix scripts with that interpreter or activate the venv first.
+In Claude Code bash calls: always use the full path above rather than `python3`.
+
+## 8. Libraries
+
+- **pennylane** — quantum circuit construction and simulation.
+- **pytorch** — autograd backend and optimizer.
+- **numpy** — classical arrays, RNG, statistics.
+- **networkx** — Erdős–Rényi generation, connectivity checks.
+- **matplotlib** — plotting via `plots.py`.
+- **tqdm** (from `tqdm.auto`) — sequential training progress bars.
+- Standard library: `dataclasses`, `enum`, `pathlib`, `json`, `datetime`,
+  `concurrent.futures`.
+
+## 9. Module Layout
 
 ```
 project_root/
-|
-|-- CLAUDE.md                           # This file
+|-- CLAUDE.md
 |-- aqa_miniprojects_qml_2026.pdf       # Original project brief PDF
 |
 |-- src/
 |   |-- data_types.py       # Enums, Graph, Dataset (no dependencies)
 |   |-- circuit.py          # ConnectivityCircuit, CircuitSpec
-|   |-- training.py         # train(), TrainingConfig, TrainingResult, _accuracy
-|   |-- data.py             # generate_dataset, save/load_dataset_split, DEFAULT_DATASET_SPECS
-|   |-- exp_utils.py        # run_experiment, ExperimentResult, save/load_result
-|   |-- debug_circuit.py    # standalone script: renders circuits to PNG + smoke tests
-|   |-- experiments.ipynb   # Jupyter notebook: run experiments + matplotlib plotting
+|   |-- training.py         # train(), TrainingConfig, TrainingResult, EpochCallback
+|   |-- data.py             # generate_dataset, save/load_dataset_split
+|   |-- exp_utils.py        # run_experiment, load_experiment, result/config types
+|   |-- plots.py            # plot_loss_curve, plot_accuracy_curves, plot_predictions,
+|   |                       #   plot_summary, plot_variance, save_plot
+|   |-- debug_circuit.py    # standalone: renders circuits to PNG + smoke tests
+|   |-- experiments.ipynb   # run experiments, load results, call plots.py
 |   \-- tests/
-|       |-- perm.py         # Manual check of adjacency matrix permutation
-|       \-- param_growth.py # Plot equations-vs-parameters for expressivity analysis
+|       |-- test_run_experiment.py  # 18 integration tests for exp_utils
+|       |-- perm.py                 # manual adjacency permutation check
+|       \-- param_growth.py         # expressivity plot (equations vs parameters)
 |
-|-- datasets/               # generated dataset files (subset of all datasets listed here)
-|   |-- n4_dense/
-|   |   |-- spec.json       # DatasetSpec (reproducibility)
-|   |   |-- statistics.json # precomputed statistics (class balance, diameters, edge counts)
-|   |   |-- test.json       # test set
-|   |   \-- train.json      # training set
+|-- datasets/
+|   |-- n4_dense/  {spec,statistics,train,test}.json
 |   |-- n4_sparse/ ...
 |   |-- n6_dense/  ...
-|   \-- ... more sets
+|   \-- n6_sparse/ ...
 |
-|-- results/               # ExperimentResult JSON files; filename = {timestamp}_{dataset}_{config_hash}.json
-|   |-- 20260509_224359_n4_dense_train_cbc46b62.json
-|   |-- 20260509_233252_n6_sparse_train_91f9728c.json
-|   |-- 20260509_234431_n6_sparse_train_b58efefc.json
-|   \-- ... more results
+|-- results/
+|   \-- {experiment_id}/             # e.g. n4_dense_l3_20260512_123456/
+|       |-- experiment_config.json
+|       |-- experiment_summary.json
+|       |-- train_{run_id}.json      # one file per training run
+|       |-- test_{run_id}.json       # one file per test run
+|       \-- plots/
+|           \-- {name}.svg           # saved by save_plot()
 |
-|-- report/                 # Typst project report (see Section 12)
-|   |-- theoretical.typ     # Answers to theoretical questions 1–3
-|   \-- training.typ        # Training setup, circuit construction, gradient formulas
-\
+|-- report/
+|   |-- theoretical.typ
+|   \-- training.typ
 ```
 
 **Dependency graph:**
 `data_types` → `{circuit, data}` → `training` → `exp_utils` → `experiments.ipynb`
+`plots.py` depends on `data_types` and `exp_utils` result types.
 
-Note: `exp_utils` also imports directly from `data` (for graph serialization helpers)
-and from `circuit` (for `AnsatzType`/`ReuploadingType` during deserialization).
-There is no `plots.py` module — all plotting is done inline in `experiments.ipynb`.
-
-
-## 9. Public Interface
+## 10. Public Interface
 
 ### `data_types.py`
 
@@ -370,250 +295,256 @@ class AnsatzType(Enum):
     def thetas_per_layer(self) -> int: ...
 
 class ReuploadingType(Enum):
-    FIXED = "fixed"     # M = e^(i H_G), no trainable gamma
-    VARIED = "varied"   # M_j = e^(i gamma_j H_G), trainable gamma_j
+    FIXED = "fixed"
+    VARIED = "varied"
     def has_gamma(self) -> bool: ...
 
-EdgeList = tuple[tuple[int, int], ...]   # sorted, deduplicated
+EdgeList = tuple[tuple[int, int], ...]
 
 @dataclass(frozen=True)
 class Graph:
-    n_nodes: int
-    edges: EdgeList
-    label: int  # -1 connected, +1 disconnected
-
-    @staticmethod
-    def create(n_nodes: int, edges: EdgeList, connected: bool) -> "Graph": ...
-    def is_connected(self) -> bool: ...
+    n_nodes: int; edges: EdgeList; label: int  # -1=connected, +1=disconnected
 
 @dataclass
 class Dataset:
-    name: str
-    graphs: list[Graph]
-    metadata: dict
+    name: str; graphs: list[Graph]; metadata: dict
 ```
 
 ### `circuit.py`
 
 ```python
-@dataclass(frozen=True)
-class CircuitSpec:
-    n_qubits: int
-    n_layers: int
-    ansatz: AnsatzType
-    reuploading: ReuploadingType
-
 class ConnectivityCircuit:
-    def __init__(self, spec: CircuitSpec,
-                 diff_method: str = "adjoint"): ...
-
+    def __init__(self, spec: CircuitSpec, diff_method: str = "adjoint"): ...
     def initialize_parameters(self, seed: int) -> dict[str, torch.Tensor]: ...
-
-    def predict(self, params: dict, edges: EdgeList) -> torch.Tensor:
-        """Forward pass with autograd. Returns ŷ as scalar tensor."""
-
-    def predict_value(self, params: dict, edges: EdgeList) -> float:
-        """Forward pass without autograd. Returns ŷ as Python float.
-        Use for accuracy, plotting, anything outside the training loop."""
-
-    def print_circuit(self, params: dict, edges: EdgeList,
-                      output_path: str) -> None:
-        """Render circuit to PNG via qml.draw_mpl, for debugging."""
+    def predict(self, params, edges) -> torch.Tensor: ...       # with autograd
+    def predict_value(self, params, edges) -> float: ...        # no_grad, for eval
+    def predict_label(self, params, edges) -> int: ...          # no_grad, just the sign, for eval
+    def print_circuit(self, params, edges, output_path) -> None: ...
 ```
 
 ### `training.py`
 
 ```python
+EpochCallback = Callable[[int, float, float], None]  # (epoch_idx, loss, train_acc)
+
 @dataclass
 class TrainingConfig:
-    n_qubits: int
-    n_layers: int
-    ansatz: AnsatzType
-    reuploading: ReuploadingType
-    n_epochs: int
-    learning_rate: float
-    seed: int
-    beta_1: float = 0.9
-    beta_2: float = 0.999
+    n_qubits: int; n_layers: int
+    ansatz: AnsatzType; reuploading: ReuploadingType
+    n_epochs: int; learning_rate: float; seed: int
+    beta_1: float = 0.9; beta_2: float = 0.999
 
 @dataclass
 class TrainingResult:
     config: TrainingConfig
     final_params: dict[str, np.ndarray]
-    loss_history: np.ndarray              # shape (n_epochs,)
-    train_accuracy_history: np.ndarray    # shape (n_epochs,)
-    test_accuracy_history: np.ndarray     # shape (n_epochs,) or zeros if no test set
+    loss_history: np.ndarray            # shape (n_epochs,)
+    train_accuracy_history: np.ndarray  # shape (n_epochs,)
+    test_accuracy_history: np.ndarray   # shape (n_epochs,) or zeros
 
 def train(
     config: TrainingConfig,
     train_data: Dataset,
     test_data: Dataset | None = None,
     show_progress: bool = True,
+    epoch_callback: EpochCallback | None = None,
 ) -> TrainingResult: ...
 ```
 
 ### `data.py`
 
 ```python
-class GeneratorType(Enum):
-
-@dataclass(frozen=True)
-class DatasetSpec:
-    name: str
-    n_nodes: int
-    n_train: int
-    n_test: int
-    generator: GeneratorType
-    generator_params: dict
-    seed: int
-
 def generate_dataset(spec: DatasetSpec) -> tuple[Dataset, Dataset, dict]:
-    """Returns (train_dataset, test_dataset, statistics_dict)."""
+    """Returns (train, test, statistics). statistics includes 'generated_at'."""
 
-def save_dataset_split(train: Dataset, test: Dataset, spec: DatasetSpec,
-                       statistics: dict, output_dir: str | Path) -> None: ...
+def save_dataset_split(train, test, spec, statistics, output_dir) -> None: ...
+def load_dataset_split(input_dir) -> tuple[Dataset, Dataset, DatasetSpec]: ...
 
-def load_dataset_split(input_dir: str | Path) -> tuple[Dataset, Dataset, DatasetSpec]: ...
-
-# Module-level constant
 DEFAULT_DATASET_SPECS: list[DatasetSpec]
 ```
 
 ### `exp_utils.py`
 
 ```python
+# --- Config types (frozen dataclasses) ---
+
+@dataclass(frozen=True)
+class TrainingRunConfig:
+    run_id: str               # unique within experiment
+    training_config: TrainingConfig
+    dataset_name: str         # key under datasets/ (e.g. "n4_dense")
+
+@dataclass(frozen=True)
+class TestRunConfig:
+    run_id: str
+    train_run_id: str         # references TrainingRunConfig.run_id
+    dataset_name: str
+
+@dataclass(frozen=True)
+class ExperimentConfig:
+    name: str; description: str
+    train_runs: list[TrainingRunConfig]
+    test_runs: list[TestRunConfig]
+
+# --- Result types ---
+
 @dataclass
-class ExperimentResult:
-    experiment_id: str          # timestamp + config hash
-    timestamp: str              # ISO 8601
-    config: TrainingConfig
-    train_data: Dataset         # echoed for traceability
-    test_data: Dataset | None
-    training_result: TrainingResult
+class TrainingRunResult:
+    run_id: str; experiment_id: str; timestamp: str
+    duration_seconds: float; config: TrainingRunConfig
+    final_params: dict[str, np.ndarray]
+    loss_history: np.ndarray; train_accuracy_history: np.ndarray
+    error: str | None       # None on success
+
+@dataclass
+class TestRunResult:
+    run_id: str; experiment_id: str; timestamp: str
+    duration_seconds: float; config: TestRunConfig
+    n_correct: int; n_total: int; accuracy: float
+    error: str | None
+
+@dataclass
+class ExperimentSummary:
+    experiment_id: str        # "{name}_{YYYYMMDD_HHMMSS}"
+    experiment_name: str; scheduled_time: str
+    duration_seconds: float
+    n_train_runs: int; n_test_runs: int
+    n_train_errors: int; n_test_errors: int
+    failed_train_run_ids: list[str]; failed_test_run_ids: list[str]
+
+# --- Orchestration ---
 
 def run_experiment(
-    config: TrainingConfig,
-    train_data: Dataset,
-    test_data: Dataset | None = None,
-    save_dir: str | Path | None = None,
-    show_progress: bool = True,
-    verbose: bool = True,
-) -> ExperimentResult: ...
+    config: ExperimentConfig,
+    datasets_dir: str | Path,
+    results_dir: str | Path,
+    train_fn: TrainFn = train,        # inject mock for tests
+    max_workers: int | None = None,   # None or 1 → sequential; >1 → parallel
+    show_progress: bool = True,       # tqdm bars, sequential mode only
+    verbose: bool = True,             # print per-run completion lines + summary
+) -> ExperimentSummary: ...
 
-def save_result(result: ExperimentResult, path: str | Path) -> None: ...
-def load_result(path: str | Path) -> ExperimentResult: ...
+def load_experiment(
+    experiment_dir: str | Path,
+) -> tuple[ExperimentConfig, ExperimentSummary,
+           list[TrainingRunResult], list[TestRunResult]]: ...
 ```
 
-### Plotting
+Parallelism: training runs are independent within the phase; `ProcessPoolExecutor`
+is used when `max_workers > 1`. Test runs start only after all training is done
+(they depend on trained params). In parallel mode tqdm is suppressed; a line is
+printed to stdout as each run completes.
 
-There is no standalone `plots.py` module. All matplotlib plotting functions
-(loss curves, accuracy curves, prediction scatter) are defined and called inline
-in `experiments.ipynb`. To reproduce plots, run the relevant notebook cells.
+Results are written to `results_dir/{experiment_id}/` with one JSON per run.
 
-## 10. Current State and Open Work
+### `plots.py`
+
+```python
+# Load in notebook with %autoreload 2 so edits take effect without restart.
+
+def plot_loss_curve(train_result: TrainingRunResult, ax=None) -> Axes: ...
+def plot_accuracy_curves(train_result, test_result=None, ax=None) -> Axes: ...
+def plot_predictions(train_result, test_data: Dataset, ax=None) -> Axes: ...
+def plot_summary(train_result, test_result, test_data) -> Figure: ...
+    # 3-panel: loss curve, accuracy curve, prediction scatter
+
+def plot_variance(
+    train_results: list[TrainingRunResult],
+    test_results: list[TestRunResult],
+) -> Figure: ...
+    # 3-panel: loss curves ± std, train accuracy ± std, final test acc per seed
+
+def save_plot(
+    fig: Figure,
+    summary: ExperimentSummary,
+    name: str,
+    results_dir: str | Path = "../results",
+) -> Path:
+    """Save to <results_dir>/<experiment_id>/plots/<name>.svg. Path fully inferred."""
+```
+
+## 11. Current State and Open Work
 
 **Implemented and working:**
 - Circuit construction (both ansätze, both reuploading types).
-- Training loop with Adam, PyTorch autograd, tqdm progress.
-- Dataset generation (6 specs, balanced).
-- Single-experiment runner with JSON serialization.
-- Basic plotting (loss, accuracy curves, prediction scatter) in the notebook.
+- Training loop with Adam, PyTorch autograd, tqdm (sequential) progress.
+- Dataset generation (6 specs, balanced, `generated_at` timestamp in stats).
+- Multi-run experiment orchestration with parallel training (`exp_utils.py`).
+- `plots.py` module with 5 plot functions + `save_plot` utility.
+- `tests/test_run_experiment.py`: 18 integration tests (serial + parallel).
 - `debug_circuit.py`: renders circuits to PNG + forward/backward smoke tests.
-- `tests/perm.py`: manual adjacency permutation check.
-- `tests/param_growth.py`: expressivity plot (equations vs parameters).
-- Report: theoretical questions 1–3 (see Section 12 for status).
-- Report: training setup, gradient formulas (`training.typ`).
+- Report: theoretical questions 1–3, training setup + gradient formulas.
 
 **Not yet implemented / incomplete:**
-- Theoretical question 1 proof is cut off mid-sentence in `theoretical.typ`
-  (derivation of polynomial family is unfinished).
-- `training.typ` Results section has the accuracy definition but no actual
-  numbers or figures yet.
+- Theoretical question 1 proof cut off mid-sentence in `theoretical.typ`.
+- `training.typ` Results section: accuracy definition stated, no numbers/figures.
 - BCE loss ablation.
 - Parameter-shift gradient comparison (hardware-feasibility run).
-- Multi-experiment sweeps (different dataset specs side by side, comparison plots).
-- Experiments beyond n4_dense and n6_sparse (see Section 12 for what exists).
+- Experiments on n4_sparse, n6_dense, n8_*, ONE_AXIS, FIXED variants.
 
-**Open design questions:**
-- Whether to extend `Dataset` to natively hold train/test splits (currently
-  passed as separate Dataset objects).
-
-## 11. Quick Start for Next Conversation
+## 12. Quick Start for Next Conversation
 
 ```python
-# In experiments.ipynb (src/ is the cwd when running the notebook)
-import sys
-from pathlib import Path
-sys.path.insert(0, str(Path.cwd()))  # src/ is already on the path in the notebook
+# experiments.ipynb — src/ is the cwd when running the notebook
+%load_ext autoreload
+%autoreload 2
 
 from data import load_dataset_split
 from training import TrainingConfig
 from data_types import AnsatzType, ReuploadingType
-from exp_utils import run_experiment
+from exp_utils import ExperimentConfig, TrainingRunConfig, TestRunConfig
+from exp_utils import run_experiment, load_experiment
+from plots import plot_summary, plot_variance, save_plot
 
-train_data, test_data, _ = load_dataset_split("../datasets/n4_dense")
-
-config = TrainingConfig(
-    n_qubits=4, n_layers=3,
-    ansatz=AnsatzType.TWO_AXIS,
-    reuploading=ReuploadingType.VARIED,
-    n_epochs=200, learning_rate=0.05, seed=0,
+# Single run
+exp_config = ExperimentConfig(
+    name="n4_dense_l3",
+    description="n4_dense, TWO_AXIS VARIED, L=3",
+    train_runs=[TrainingRunConfig(
+        run_id="L3_s0",
+        training_config=TrainingConfig(
+            n_qubits=4, n_layers=3,
+            ansatz=AnsatzType.TWO_AXIS, reuploading=ReuploadingType.VARIED,
+            n_epochs=50, learning_rate=0.05, seed=0,
+        ),
+        dataset_name="n4_dense",
+    )],
+    test_runs=[TestRunConfig(run_id="L3_s0", train_run_id="L3_s0", dataset_name="n4_dense")],
 )
+summary = run_experiment(exp_config, datasets_dir="../datasets", results_dir="../results")
 
-result = run_experiment(config, train_data, test_data, save_dir="../results/")
-# Plotting is done inline in the notebook cells
+# Load + plot
+_, _, train_results, test_results = load_experiment(f"../results/{summary.experiment_id}")
+fig = plot_summary(train_results[0], test_results[0], load_dataset_split("../datasets/n4_dense")[1])
+save_plot(fig, summary, "summary")
+
+# Multi-seed variance run (parallel)
+summary_var = run_experiment(variance_config, "../datasets", "../results", max_workers=10)
+_, _, tr, tsr = load_experiment(f"../results/{summary_var.experiment_id}")
+fig = plot_variance(sorted(tr, key=lambda r: r.run_id), sorted(tsr, key=lambda r: r.run_id))
+save_plot(fig, summary_var, "variance")
 ```
 
-The existing result `20260509_224359_n4_dense_train_cbc46b62.json`
-(n4_dense, TWO_AXIS, VARIED, L=3, 50 epochs) already achieves 100% train and
-test accuracy — this is the reference "it works" baseline.
-
-## 12. Report Content and Experimental Results
+## 13. Report Content and Experimental Results
 
 ### Typst report files
 
-**`report/theoretical.typ`** answers the three theoretical questions from the
-project brief:
+**`report/theoretical.typ`** answers the three theoretical questions:
+- **Q1** (polynomial structure): Derivation partially written — conclusion cut off.
+- **Q2** (expressivity): Complete. Shows model is far from maximally expressive;
+  underdetermination ratio grows as $n^{k-1}/(k \cdot k!)$.
+- **Q3** (equivariance): Complete. Defines EQGCs and EDU-QGCs.
 
-- **Question 1** (polynomial structure): Shows that $h_k(M)$ is a degree-$k$
-  multivariate polynomial in the entries of $M$ by inserting resolutions of
-  identity. The derivation in the file is partially written — the conclusion
-  is cut off mid-sentence.
-- **Question 2** (expressivity): Complete. Compares the number of trainable
-  parameters ($n \cdot k$, where $n = 4^q$) against the dimension of the
-  degree-$k$ polynomial target space $\binom{n+k-1}{k}$. Shows that for
-  large $n$ and small $k$ (the relevant regime), the model is far from
-  maximally expressive — the underdetermination ratio grows as $n^{k-1}/(k \cdot k!)$.
-  The companion script `src/tests/param_growth.py` generates the
-  `eqs_vs_params.png` plot (equations vs. parameters on a log scale, $q=5$,
-  $k = 1\ldots10$).
-- **Question 3** (equivariance): Complete. Defines equivariant quantum graph
-  circuits (EQGCs) and equivariantly diagonalizable unitary QGCs (EDU-QGCs).
-  An EDU-QGC is a composition of node layers ($V^{\otimes |\mathcal{V}|}$) and
-  edge layers ($\prod_{(j,k)\in\mathcal{E}} U_{j,k}$), where each $U_{j,k}$
-  is an equivariantly diagonalizable unitary (EDU) of the form
-  $(W \otimes W) D (W^\dagger \otimes W^\dagger)$.
-
-**`report/training.typ`** covers the training setup:
-- Circuit construction: initial state $|+\rangle^{\otimes n}$, encoding block
-  $M(A) = \prod_{A_{ij}=1} e^{i\sigma_z^i\sigma_z^j}$, variational block
-  (single-axis and two-axis ansätze), observable.
-- Loss function: MSE with affine readout $\hat{y} = a\langle O\rangle + b$.
-- Gradient formulas: chain-rule expressions for $\partial\mathcal{L}/\partial\theta$,
-  $\partial\mathcal{L}/\partial a$, $\partial\mathcal{L}/\partial b$ (for
-  documentation; actual gradients computed by PyTorch autograd).
-- Results section: accuracy definition stated, but no actual numbers or
-  figures filled in yet.
+**`report/training.typ`**: circuit construction, loss, gradient formulas.
+Results section: accuracy definition stated, no numbers filled in yet.
 
 ### Completed experiments (in `results/`)
 
-| File | Dataset | Ansatz | L | Epochs | Final loss | Train acc | Test acc |
-|------|---------|--------|---|--------|------------|-----------|----------|
-| `20260509_224359_n4_dense_train_cbc46b62.json` | n4_dense | TWO_AXIS, VARIED | 3 | 50 | 0.0242 | 1.000 | 1.000 |
-| `20260509_233252_n6_sparse_train_91f9728c.json` | n6_sparse | TWO_AXIS, VARIED | 6 | 50 | 0.2906 | 0.925 | 0.925 |
-| `20260509_234431_n6_sparse_train_b58efefc.json` | n6_sparse | TWO_AXIS, VARIED | 8 | 50 | 0.2919 | 0.950 | 0.950 |
-| `20260510_000721_n6_sparse_train_e1e25795.json` | n6_sparse | TWO_AXIS, VARIED | 8 | 100 | 0.2083 | 0.958 | 0.950 |
+| Experiment                              | Dataset   | Ansatz           | L   | Epochs | Train acc | Test acc                 |
+| --------------------------------------- | --------- | ---------------- | --- | ------ | --------- | ------------------------ |
+| `n4_dense_l3_*`                         | n4_dense  | TWO_AXIS, VARIED | 3   | 50     | 1.000     | 1.000                    |
+| `n6_sparse_variance_l8_20260512_132225` | n6_sparse | TWO_AXIS, VARIED | 8   | 100    | ~0.975    | 0.969 ± 0.013 (10 seeds) |
+| `n6_sparse_variance_l8_20260512_151430` | n6_sparse | TWO_AXIS, VARIED | 8   | 200    | ~0.985    | 0.979 ± 0.014 (15 seeds) |
 
-n4_dense is solved perfectly at L=3. n6_sparse is harder — still converging
-at 95% with L=8 and 100 epochs. No results yet for n4_sparse, n6_dense, n8_*,
-or any ONE_AXIS / FIXED runs.
+n4_dense is solved perfectly at L=3. n6_sparse with L=8 achieves ~97% mean
+test accuracy across 10 seeds (range 0.945–0.990).
