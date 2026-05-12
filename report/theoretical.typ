@@ -151,9 +151,3 @@ $
 $
 
 where $W$ is a change-of-basis single qubit unitary and $D$ is two-qubit diagonal unitary.
-
-
-
-#pagebreak()
-
-== Training
