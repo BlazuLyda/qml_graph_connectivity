@@ -48,6 +48,47 @@ symmetry) that does not exist in the codebase. If schedule pressure
 appears, drop RQ6 before dropping RQ3 — the classical comparison is
 explicitly required by the brief, while RQ6 is an extension.
 
+### 1.4 Training set generation as a methodological choice
+
+The way training and test sets are constructed is a methodological choice
+with consequences for what each RQ measures. The detailed guidelines for
+data generation, including specific dataset specifications per RQ, are
+maintained in the companion document `data_generation.md` (intended for
+direct inclusion as a section of the final report). The key points
+relevant to the RQs are summarized here.
+
+The training distribution is *not* the problem. The problem is graph
+connectivity on graphs with exactly $n$ nodes, of which there are
+$2^{n(n-1)/2}$ instances. A training set is a sample from this universe,
+chosen by the experimenter to support specific kinds of measurement. This
+means the choice of training distribution is a hyperparameter of the
+experimental protocol, not a property of the problem, and different RQs
+benefit from different choices.
+
+Two regimes are distinguished:
+
+- For model-characterization RQs (RQ1, RQ4, RQ7), the goal is to measure
+  intrinsic model behavior. The training distribution should be broad and
+  representative of the full graph space, so that the depth-accuracy or
+  ansatz-accuracy curves reflect the model's expressivity rather than
+  artifacts of an impoverished or skewed dataset. The fixed sparse/dense
+  pair currently used is reasonable but underrepresents the near-threshold
+  density regime where graphs are statistically hardest; broadening the
+  distribution to cover edge density more uniformly is recommended.
+- For RQ3 (classical comparison), the training set size is itself the
+  swept variable. The point is to characterize sample efficiency in the
+  small-$N$ regime where inductive bias is expected to matter. The
+  training distribution should be fixed and held constant across the
+  size sweep so that only $N_{\text{train}}$ varies.
+
+Specific numeric choices (target dataset sizes per $n$, recommended
+density distribution, train/test split policy) are in `data_generation.md`.
+Where individual RQs above refer to specific datasets (e.g. `n6_dense`,
+`n4_dense`), these names are placeholders for the broader-density
+successor datasets specified there. The existing `n4_dense`/`n6_dense`
+runs from RQ7 remain valid as reference points and are not invalidated by
+the dataset broadening; they will simply be supplemented.
+
 ## 2. Research Questions
 
 Five questions in execution order: RQ7 (seed variance, smoke test), RQ1
@@ -80,6 +121,36 @@ accuracy is consistently below $0.02$ across configurations, single-seed
 reporting would be defensible. Based on prior literature this is unlikely
 at our scale.
 
+Preliminary observation: the full RQ7 protocol was run on `n6_sparse`
+($n = 6$, $N_\text{train} = 120$, $N_\text{test} = 200$, balanced
+labels, Erdős–Rényi $p = 0.3$) at $L = 8$ with the `TWO_AXIS` ansatz,
+`VARIED` reuploading, $50$ epochs, learning rate $0.05$, across 10
+seeds. Final test accuracies clustered in $[0.945, 0.990]$, with mean
+$\approx 0.969$ and standard deviation $\approx 0.013$ — well below the
+$0.02$ threshold in the falsification criterion. No run failed to
+converge.
+
+Three qualitative observations from the training curves are worth
+recording, because they affect the design of RQ1:
+
+- The training loss was still descending at epoch 50 (clean log-linear
+  decay from $\sim 1.5$ to $\sim 0.25$, no plateau). This suggests the
+  $50$-epoch budget is not sufficient for full convergence even at
+  $L = 8$, where optimization is presumably easier than at lower depths.
+- Train accuracy ($\sim 0.97$–$0.98$) and test accuracy ($0.969$) are
+  essentially equal: there is no generalization gap. The $\sim 3\%$ of
+  test graphs that are misclassified are also misclassified at training
+  time, not memorization failures. This sharpens the interpretation of
+  RQ6b: if a particular graph is misclassified by all seeds, that is
+  evidence about the function class itself, not about optimization noise.
+- Seed-to-seed variance is small and similar in shape across the full
+  training trajectory, not only at the endpoint. This is consistent
+  with non-convex but well-behaved optimization at this configuration.
+
+The seed-variance result is robust enough that 3 seeds will suffice for
+RQ1 and RQ4 per the decision rule. The epoch-budget observation is
+addressed in RQ1's specification (§2.2.2).
+
 #### 2.1.2 Technical specification
 
 Single dataset: `n4_dense`. This is the simplest dataset and the one most
@@ -97,9 +168,23 @@ Metrics:
 - Final test accuracy per seed
 - Mean and standard deviation across seeds
 - Per-seed loss and accuracy curves (visualized as a fan plot)
+- Per-graph predictions on the test set, saved per seed (see "Data
+  preservation requirement" below)
 
-No new code required. The existing `run_experiment` function is called in a
-loop. Results are saved as 10 separate JSON files under `results/rq7/`.
+Data preservation requirement (applies to all RQs, not just RQ7): every
+training run saves the per-graph predictions on the test set, indexed by
+graph ID. The marginal cost is negligible (one boolean vector per run)
+but the analytic value is high: it allows RQ6's stratified analysis to
+be performed entirely post-hoc, and enables the cross-seed misclassification
+overlap analysis described in RQ6 without rerunning any training. Without
+this preservation, the analysis would either require expensive recomputation
+from saved `final_params` or be impossible if any parameter format changes.
+
+No new code required for the loop itself. The existing `run_experiment`
+function is called repeatedly. Results are saved as 10 separate JSON files
+under `results/rq7/`. A one-time addition to `ExperimentResult` is needed
+to store the per-graph prediction vector; this same change supports all
+downstream analysis.
 
 Expected runtime: approximately 10 minutes total ($n = 4$ qubits is fast).
 
@@ -161,10 +246,39 @@ Configurations swept:
 - Depth $L \in \{1, 2, 3, 4, 6, 8, 12\}$ (7 values)
 - Ansatz fixed at `TWO_AXIS`
 - Encoding fixed at `VARIED`
-- Seeds: 3 or 5 depending on RQ7's output
+- Seeds: 3 (RQ7 provides evidence that variance is small - we look for curve shape, not a presence of null result)
 
 Total runs: $3 \text{ sizes} \times 7 \text{ depths} \times 3 \text{ seeds}
-= 63$ runs minimum, $105$ with 5 seeds.
+= 63$ runs minimum.
+
+Epoch budget: the RQ7 pilot at $L = 8$ on `n6_sparse` showed the loss
+still descending at epoch $50$ with no plateau. Lower depths are
+plausibly slower to converge (smaller reachable function space, harder
+optimization landscape near the expressivity limit), so a fixed
+$50$-epoch budget for RQ1 risks conflating two effects: model
+expressivity at depth $L$, and how far the optimizer got within the
+budget. The L^* identified would then be biased toward depths that
+optimize fastest rather than the smallest depth that can represent
+connectivity.
+
+Two specific changes to mitigate this:
+
+- Increase the per-run epoch count to $200$ for $n \in \{4, 6\}$. The
+  compute cost is roughly $4 \times$ what it would be at $50$ epochs
+  but the n=4 and n=6 runs are fast enough to absorb this.
+- For $n = 8$ where compute is the binding constraint, keep $50$
+  epochs but record the slope of the loss curve over the last $10$
+  epochs. Any run whose loss is still descending at the end of training
+  is flagged in the result as "not converged within budget" and
+  reported separately. This makes the convergence status visible
+  rather than implicit.
+
+Before launching the full sweep, run one calibration test: rerun a
+single $L = 8$ seed from RQ7 at $200$ epochs and check whether final
+test accuracy rises meaningfully (toward $\sim 0.99$) or plateaus near
+$0.97$. If it plateaus, the $50$-epoch budget was adequate and the RQ1
+specification above can be revisited. If it rises, the longer budget is
+necessary as described.
 
 Metrics:
 - Final test accuracy as a function of $L$, with error bars from seeds
@@ -377,13 +491,20 @@ count can be large.
   parameter count, with each model's curve. Discussion of where the
   quantum model "wins" and where it loses.
 
-### 2.5 RQ6: Stratified Error Analysis by Graph Structure (Conditional)
+### 2.5 RQ6: Stratified Error Analysis and Cross-Seed Misclassification Overlap (Conditional)
 
-This question reuses RQ1's training runs and adds analysis only. It is
-included in Tier 2 because it adds substantial structural insight at
-negligible additional cost.
+This question reuses RQ1's (and optionally RQ4's) training runs and adds
+analysis only. It is included in Tier 2 because it adds substantial
+structural insight at negligible additional cost, *provided* the data
+preservation requirement in Section 2.1.2 is met (per-graph predictions
+saved per run).
 
-#### 2.5.1 Theoretical framing
+The question has two distinct parts: a graph-structure correlation analysis
+(RQ6a) and a cross-seed misclassification overlap analysis (RQ6b). They
+share data and analysis infrastructure, so are bundled here, but they
+test different hypotheses and can be reported separately.
+
+#### 2.5.1 Theoretical framing — RQ6a: structural correlates of error
 
 The theory predicts that under-depth models cannot represent connectivity
 in its full generality, but does not predict which specific graph
@@ -410,42 +531,136 @@ across graph structures (no correlation with diameter or density), the
 "structured failure" hypothesis is rejected. The model would then be
 failing for reasons unrelated to graph topology.
 
-#### 2.5.2 Technical specification
+The expected contrast is between under-$L^*$ runs (where structure should
+be visible) and at-or-above-$L^*$ runs (where errors should be unstructured
+or absent). The pilot data from RQ7 supports designing RQ6 around this
+contrast: at $L = 8$ on `n6_sparse` the per-run misclassification count
+was already low (2–11 out of 200), so the rich signal lives at the
+under-depth end of the RQ1 sweep, not the over-depth end.
 
-Uses the same runs as RQ1. No new training.
+#### 2.5.2 Theoretical framing — RQ6b: cross-seed misclassification overlap
 
-Analysis steps:
-- For each RQ1 run with $L < L^*$, compute per-graph predictions on the
+This is a new sub-question, motivated by the pilot RQ7 result. Independent
+training runs (different seeds, same configuration) reach different points
+in parameter space due to non-convex optimization. The question is whether
+they nonetheless fail on the *same* graphs.
+
+Two opposing hypotheses bracket the expected outcome:
+
+- "Hard-set" hypothesis: failures are determined by the function class.
+  There is a subset of graphs that the restricted hypothesis space cannot
+  represent well (or that lie close to the model's decision boundary in
+  feature space). All seeds will misclassify these graphs, and the
+  intersection of error sets across seeds will be large relative to the
+  union.
+- "Optimization noise" hypothesis: failures are determined by which local
+  minimum each seed reaches. Different seeds will misclassify different,
+  largely disjoint sets of graphs. The intersection across seeds will be
+  small relative to the union.
+
+The realistic expectation is a mixture: some graphs are intrinsically hard
+(small core intersection), and each seed additionally misclassifies a
+seed-specific tail. Quantifying this mixture is the goal.
+
+Falsification criteria: there are two clean ones.
+
+- Pure optimization noise (extreme of the second hypothesis): the
+  intersection of all 10 seeds' misclassified sets is empty or near-empty,
+  and the pairwise overlap is no greater than chance under independence.
+  This would imply that single-seed error analysis is essentially
+  uninformative about the function class.
+- Pure hard-set (extreme of the first hypothesis): the symmetric difference
+  of misclassified sets across seeds is empty — all seeds fail on exactly
+  the same graphs. This would imply that seed variation is purely a
+  performance artifact and the "hard graphs" are an objective property of
+  the (config, dataset) pair.
+
+The expected result, neither extreme, is informative: it tells us how much
+of the error signal is intrinsic to the model versus contingent on
+optimization, which in turn calibrates how much weight to put on RQ6a's
+correlation analysis (intrinsic errors are more meaningful targets for
+structural correlation than seed-specific tails).
+
+This sub-question also serves as a sanity check on the cross-seed analysis
+pipeline before RQ6a is run: the overlap structure can be computed without
+any graph-structure features, so any bugs in the per-graph prediction
+loading and graph-ID indexing surface here first.
+
+#### 2.5.3 Technical specification
+
+Uses the runs already produced by RQ1 (primary source) and RQ7
+(supplementary; 10 seeds at a single config provide the cleanest cross-seed
+overlap data). No new training.
+
+For RQ6a, analysis steps:
+
+- For each RQ1 run with $L < L^*$, load the per-graph predictions on the
   test set.
 - For each test graph, compute its structural properties (diameter or
-  $\infty$ if disconnected, number of components, edge count).
+  $\infty$ if disconnected, number of components, edge count, density
+  relative to threshold).
 - Group test graphs into bins by each property and compute error rate
-  per bin.
+  per bin, aggregated across seeds.
 - Plot error rate vs structural property for the under-depth runs,
   contrasting with the same plot for $L \geq L^*$ runs (which should show
   no structure if the model is succeeding).
 
+For RQ6b, analysis steps:
+
+- For each (config, depth) pair in RQ1, collect the set of misclassified
+  graph IDs per seed.
+- Compute: (a) pairwise Jaccard similarity across seed pairs, (b) the
+  intersection across all seeds (the "always-failed" set), (c) the union
+  across all seeds (the "ever-failed" set), and (d) the per-graph
+  misclassification count (how many of the $k$ seeds got each graph
+  wrong, plotted as a histogram).
+- Compare against a null model of independent random errors with matched
+  per-seed error rate: under independence, the expected intersection size
+  for $k$ seeds each with error rate $\varepsilon$ on $N$ graphs is
+  $N \varepsilon^k$, which is small. Significant intersection above this
+  null indicates structured failure.
+- Cross-link to RQ6a: take the "always-failed" set and check whether it
+  is enriched in the structural properties identified by RQ6a (high
+  diameter, near-threshold density, balanced components). If yes, RQ6a
+  and RQ6b reinforce each other.
+
 Required new code:
-- A new analysis function in `plots.py` or a separate `stratified_analysis.py`,
-  taking an `ExperimentResult` and a list of structural properties, and
-  producing the per-property error breakdown.
+
+- A new analysis function in `plots.py` or a separate
+  `stratified_analysis.py`, taking a list of `ExperimentResult` objects
+  and producing both the per-property error breakdown (RQ6a) and the
+  cross-seed overlap statistics (RQ6b).
 - Networkx is already used for connectivity checks; diameter and component
   counts are also networkx one-liners.
+- The per-graph prediction loading utility (defined once, used by both
+  sub-analyses).
 
 Expected runtime: negligible (analysis only, no training).
 
-#### 2.5.3 Organizational
+#### 2.5.4 Organizational
 
-- Priority tier: Tier 2 (extension).
-- Time budget: $1$ hour in session 3 if Tier 1 is on schedule.
-- Dependencies: requires RQ1 to be complete with per-graph predictions
-  saved. Note that the current `ExperimentResult` includes the test
-  dataset, so per-graph predictions can be recomputed cheaply post-hoc
-  from `final_params`.
-- Definition of done: a 2x3 panel of plots (3 structural properties times
-  2 depth regimes: under-$L^*$ and at-$L^*$), with the under-depth panels
-  showing clear structure and the at-$L^*$ panels showing approximately
-  flat error rates. A short prose interpretation in the report.
+- Priority tier: Tier 2 (extension). RQ6b can be reported even if RQ6a
+  is not, since the cross-seed overlap analysis requires no graph-feature
+  computation and is faster to produce.
+- Time budget: $1$ to $1.5$ hours in session 3 if Tier 1 is on schedule.
+  RQ6b is roughly $30$ minutes of analysis; RQ6a is the longer piece.
+- Dependencies: requires the data preservation requirement in Section
+  2.1.2. If per-graph predictions were not saved during RQ1, RQ6 is
+  blocked and would require either rerunning or recomputing predictions
+  from saved `final_params` (the latter is possible but adds an hour of
+  fiddly work).
+- Definition of done:
+  - RQ6a: a 2x3 panel of plots (3 structural properties times 2 depth
+    regimes: under-$L^*$ and at-$L^*$), with the under-depth panels
+    showing clear structure and the at-$L^*$ panels showing
+    approximately flat error rates.
+  - RQ6b: a histogram of per-graph misclassification counts across seeds
+    (showing the bimodality, if any, between "ever-failed" and
+    "always-failed" graphs); a table of pairwise Jaccard similarities;
+    and a statement of whether the observed intersection size exceeds
+    the independence null.
+  - A short prose interpretation tying RQ6a and RQ6b together in the
+    report.
 
 ## 3. Execution Plan
 
@@ -573,6 +788,9 @@ The final report's experimental sections are populated by these RQs:
 
 - Section "Training Setup" (already drafted in Typst form): no new
   content from this document.
+- Section "Data Generation": drawn from the companion document
+  `data_generation.md`, describing how training and test sets are
+  constructed and why specific distributional choices were made.
 - Section "Effect of Depth": RQ1's plots and discussion. Connects directly
   to the theoretical section on parameter counting.
 - Section "Ansatz Comparison": RQ4's plots and the $R_z$-commutation
@@ -583,8 +801,10 @@ The final report's experimental sections are populated by these RQs:
   model's inductive bias does and does not provide an advantage.
 - Section "Training Stability" (new): RQ7's seed variance result plus
   the failure log from the experiment runs across all RQs.
-- Section "Stratified Error Analysis" (conditional): RQ6's per-structure
-  error breakdown, if Tier 2 is reached.
+- Section "Stratified Error Analysis" (conditional): RQ6's two parts —
+  graph-structure correlation (RQ6a) and cross-seed misclassification
+  overlap (RQ6b) — if Tier 2 is reached. RQ6b is shorter and can be
+  reported independently if RQ6a is dropped for time.
 - Introduction and theoretical motivation: drawn from the companion
   document `theory_experiment_framing.md`, which provides editorial
   guidance on connecting theory to experiments.

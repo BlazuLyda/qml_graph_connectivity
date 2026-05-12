@@ -17,6 +17,7 @@ class ConnectivityCircuit:
     """
     Call circuit.predict(params, edges) to get the circuit's prediction y_hat as pyTorch scalar with autograd history.
     Call circuit.predict_value(params, edges) to get the prediction as a plain Python float.
+    Call circuit.predict_label(params, edges) to get the prediction as a label int: +1 or -1.
     """
 
     def __init__(self, spec: CircuitSpec, diff_method: str = "adjoint"):
@@ -26,6 +27,13 @@ class ConnectivityCircuit:
         self.reuploading = spec.reuploading
         self.dev = qml.device("default.qubit", wires=self.n_qubits)
         self.qnode = qml.QNode(self.circuit_fn, self.dev, diff_method=diff_method, interface="torch", cache=True)
+
+
+    def predict_label(self, params: dict[str, torch.Tensor], edges: EdgeList) -> int:
+        """Return the predicted label sign(y_hat) = +-1, with no
+        autograd history. Use this for inference (accuracy computation,
+        final evaluation, plotting predictions)."""
+        return 1 if self.predict_value(params, edges) > 0 else -1
 
 
     def predict_value(self, params: dict[str, torch.Tensor], edges: EdgeList) -> float:

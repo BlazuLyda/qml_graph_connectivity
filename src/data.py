@@ -4,6 +4,7 @@
 from __future__ import annotations
 from dataclasses import dataclass, asdict
 from enum import Enum
+from datetime import datetime
 from pathlib import Path
 import json
 import networkx as nx
@@ -172,6 +173,7 @@ def generate_dataset(spec: DatasetSpec) -> tuple[Dataset, Dataset, dict]:
                     metadata={**metadata, "split": "test"})
 
     statistics = {
+        "generated_at": datetime.now().isoformat(timespec="seconds"),
         "train": _compute_statistics(train_graphs),
         "test":  _compute_statistics(test_graphs),
     }
@@ -245,32 +247,39 @@ def load_dataset_split(input_dir: str | Path) -> tuple[Dataset, Dataset, Dataset
 
 # --- The dataset matrix ---
 
-DEFAULT_DATASET_SPECS = [
-    DatasetSpec(name="n4_sparse", n_nodes=4, n_train=120, n_test=40,
+# Already generated
+# DEFAULT_DATASET_SPECS = [
+#     DatasetSpec(name="n4_sparse", n_nodes=4, n_train=120, n_test=40,
+#                 generator=GeneratorType.ERDOS_RENYI,
+#                 generator_params={"p": 0.40}, seed=0),
+#     DatasetSpec(name="n4_dense",  n_nodes=4, n_train=120, n_test=40,
+#                 generator=GeneratorType.ERDOS_RENYI,
+#                 generator_params={"p": 0.70}, seed=1),
+#     DatasetSpec(name="n6_sparse", n_nodes=6, n_train=120, n_test=40,
+#                 generator=GeneratorType.ERDOS_RENYI,
+#                 generator_params={"p": 0.30}, seed=2),
+#     DatasetSpec(name="n6_dense",  n_nodes=6, n_train=120, n_test=40,
+#                 generator=GeneratorType.ERDOS_RENYI,
+#                 generator_params={"p": 0.55}, seed=3),
+#     DatasetSpec(name="n8_sparse", n_nodes=8, n_train=120, n_test=40,
+#                 generator=GeneratorType.ERDOS_RENYI,
+#                 generator_params={"p": 0.25}, seed=4),
+#     DatasetSpec(name="n8_dense",  n_nodes=8, n_train=120, n_test=40,
+#                 generator=GeneratorType.ERDOS_RENYI,
+#                 generator_params={"p": 0.45}, seed=5),
+# ]
+
+DATASET_SPECS_1 = [
+    DatasetSpec(name="n6_sparse", n_nodes=6, n_train=120, n_test=200,
                 generator=GeneratorType.ERDOS_RENYI,
-                generator_params={"p": 0.40}, seed=0),
-    DatasetSpec(name="n4_dense",  n_nodes=4, n_train=120, n_test=40,
-                generator=GeneratorType.ERDOS_RENYI,
-                generator_params={"p": 0.70}, seed=1),
-    DatasetSpec(name="n6_sparse", n_nodes=6, n_train=120, n_test=40,
-                generator=GeneratorType.ERDOS_RENYI,
-                generator_params={"p": 0.30}, seed=2),
-    DatasetSpec(name="n6_dense",  n_nodes=6, n_train=120, n_test=40,
-                generator=GeneratorType.ERDOS_RENYI,
-                generator_params={"p": 0.55}, seed=3),
-    DatasetSpec(name="n8_sparse", n_nodes=8, n_train=120, n_test=40,
-                generator=GeneratorType.ERDOS_RENYI,
-                generator_params={"p": 0.25}, seed=4),
-    DatasetSpec(name="n8_dense",  n_nodes=8, n_train=120, n_test=40,
-                generator=GeneratorType.ERDOS_RENYI,
-                generator_params={"p": 0.45}, seed=5),
+                generator_params={"p": 0.30}, seed=2345),
 ]
 
 
 def main(output_root: str | Path = "datasets") -> None:
     """Generate the full dataset matrix and write to disk."""
     output_root = Path(output_root)
-    for spec in DEFAULT_DATASET_SPECS:
+    for spec in DATASET_SPECS_1:
         print(f"Generating {spec.name}... ", end="", flush=True)
         train, test, stats = generate_dataset(spec)
         save_dataset_split(train, test, spec, stats, output_root / spec.name)

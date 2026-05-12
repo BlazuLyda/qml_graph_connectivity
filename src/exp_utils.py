@@ -24,6 +24,7 @@ import json
 import time
 import numpy as np
 import torch
+from concurrent.futures import ProcessPoolExecutor, as_completed
 
 from data_types import Dataset
 from training import TrainingConfig, TrainingResult, train
@@ -35,8 +36,9 @@ from data import load_dataset_split
 # Type alias
 # ---------------------------------------------------------------------------
 
-# Matches training.train exactly; injectable for testing or future extension.
-TrainFn = Callable[[TrainingConfig, Dataset, "Dataset | None", bool], TrainingResult]
+# Accepts any callable returning TrainingResult, including the optional
+# epoch_callback keyword argument added in training.train.
+TrainFn = Callable[..., TrainingResult]
 
 
 # ---------------------------------------------------------------------------
@@ -337,9 +339,7 @@ def _execute_test_run(
     try:
         train_run_id = run_cfg.train_run_id
         if train_run_id in train_errors:
-            raise RuntimeError(
-                f"referenced training run '{train_run_id}' failed: {train_errors[train_run_id]}"
-            )
+            raise RuntimeError(f"referenced training run '{train_run_id}' failed: {train_errors[train_run_id]}")
         _, test_data, _ = load_dataset_split(datasets_dir / run_cfg.dataset_name)
         circuit = ConnectivityCircuit(
             spec=train_cfg_by_id[train_run_id].training_config.into_circuit_spec()
@@ -348,8 +348,7 @@ def _execute_test_run(
         # for predict_value. No grad needed: predict_value runs under no_grad.
         params = {k: torch.as_tensor(v) for k, v in trained_params[train_run_id].items()}
         n_correct = sum(
-            1 for g in test_data.graphs
-            if (1 if circuit.predict_value(params, g.edges) > 0 else -1) == g.label
+            1 for g in test_data.graphs if circuit.predict_label(params, g.edges) == g.label
         )
         n_total = len(test_data.graphs)
         return TestRunResult(
@@ -445,12 +444,6 @@ def run_experiment(
     train_fn is injected rather than hard-coded so tests can substitute a
     fast mock; pass training.train (the default) for real experiments.
     """
-    if max_workers is not None and max_workers > 1:
-        raise NotImplementedError(
-            "Parallel execution (max_workers > 1) is not yet implemented. "
-            "Use max_workers=None or max_workers=1 for sequential execution."
-        )
-
     datasets_dir = Path(datasets_dir)
     results_dir  = Path(results_dir)
 
@@ -464,68 +457,101 @@ def run_experiment(
     exp_dir.mkdir(parents=True, exist_ok=True)
     write_json(config, exp_dir / "experiment_config.json")
 
+    use_parallel = max_workers is not None and max_workers > 1
+    n_train = len(config.train_runs)
+    n_test  = len(config.test_runs)
+
     if verbose:
-        print(f"[{experiment_id}] Starting experiment '{config.name}' — "
-              f"{len(config.train_runs)} train run(s), {len(config.test_runs)} test run(s).")
+        mode = f"parallel (max_workers={max_workers})" if use_parallel else "sequential"
+        print(f"[{experiment_id}] Starting '{config.name}' — {n_train} train run(s), {n_test} test run(s), {mode}.")
 
-    # --- Training phase ---
+    # Mutable state collected by the result handlers below (main process only)
     trained_params: dict[str, dict[str, np.ndarray]] = {}
-    train_errors: dict[str, str] = {}
-    n = len(config.train_runs)
+    train_errors:   dict[str, str] = {}
+    test_errors:    list[str] = []
 
-    for i, run_cfg in enumerate(config.train_runs, 1):
-        if verbose:
-            print(f"[{experiment_id}] ▶ train run '{run_cfg.run_id}' ({i}/{n})...")
-
-        run_result = _execute_training_run(
-            run_cfg, experiment_id, datasets_dir, train_fn, show_progress,
-        )
-
-        if run_result.error:
-            train_errors[run_cfg.run_id] = run_result.error
+    # Closures called in the main process after each result arrives.
+    # They are NOT sent to worker processes, so they can safely be closures.
+    def _handle_train(result: TrainingRunResult, idx: int) -> None:
+        if result.error:
+            train_errors[result.run_id] = result.error
             if verbose:
-                print(f"[{experiment_id}] ✗ train run '{run_cfg.run_id}' "
-                      f"failed: {run_result.error}")
+                print(f"[{experiment_id}] ✗ train '{result.run_id}' ({idx}/{n_train}) — {result.error}")
         else:
-            trained_params[run_cfg.run_id] = run_result.final_params
+            trained_params[result.run_id] = result.final_params
             if verbose:
-                last_acc = (run_result.train_accuracy_history[-1]
-                            if len(run_result.train_accuracy_history) > 0 else float("nan"))
-                print(f"[{experiment_id}] ✓ train run '{run_cfg.run_id}' done in "
-                      f"{run_result.duration_seconds:.1f}s — train acc: {last_acc:.3f}")
+                last_acc = (result.train_accuracy_history[-1] if len(result.train_accuracy_history) > 0 else float("nan"))
+                print(f"[{experiment_id}] ✓ train '{result.run_id}' ({idx}/{n_train}) — {result.duration_seconds:.1f}s, acc {last_acc:.3f}")
+        write_json(result, exp_dir / f"train_{result.run_id}.json")
 
-        write_json(run_result, exp_dir / f"train_{run_cfg.run_id}.json")
+    def _handle_test(result: TestRunResult, idx: int) -> None:
+        if result.error:
+            test_errors.append(result.run_id)
+            if verbose:
+                print(f"[{experiment_id}] ✗ test '{result.run_id}' ({idx}/{n_test}) — {result.error}")
+        elif verbose:
+            print(f"[{experiment_id}] ✓ test '{result.run_id}' ({idx}/{n_test}) — acc {result.accuracy:.3f} ({result.n_correct}/{result.n_total})")
+        write_json(result, exp_dir / f"test_{result.run_id}.json")
 
-    # --- Test phase ---
-    test_errors: list[str] = []
+    # ------------------------------------------------------------------
+    # Training phase — runs are independent; parallelize when max_workers > 1
+    # ------------------------------------------------------------------
+
+    if use_parallel:
+        with ProcessPoolExecutor(max_workers=max_workers) as executor:
+            futures = {
+                executor.submit(
+                    _execute_training_run, run_cfg, experiment_id, datasets_dir, train_fn, False,
+                ): run_cfg
+                for run_cfg in config.train_runs
+            }
+            for idx, future in enumerate(as_completed(futures), 1):
+                _handle_train(future.result(), idx)
+    else:
+        for idx, run_cfg in enumerate(config.train_runs, 1):
+            if verbose:
+                print(f"[{experiment_id}] ▶ train '{run_cfg.run_id}' ({idx}/{n_train})...")
+            _handle_train(
+                _execute_training_run(run_cfg, experiment_id, datasets_dir, train_fn, show_progress),
+                idx,
+            )
+
+    # ------------------------------------------------------------------
+    # Test phase — must start only after ALL training runs complete, because
+    # _execute_test_run needs trained_params from the training phase.
+    # Runs within this phase are independent and can be parallelised.
+    # ------------------------------------------------------------------
+
     train_cfg_by_id = {r.run_id: r for r in config.train_runs}
 
-    for run_cfg in config.test_runs:
-        run_result_t = _execute_test_run(
-            run_cfg, experiment_id, datasets_dir,
-            trained_params, train_errors, train_cfg_by_id,
-        )
+    if use_parallel:
+        with ProcessPoolExecutor(max_workers=max_workers) as executor:
+            futures = {
+                executor.submit(
+                    _execute_test_run, run_cfg, experiment_id, datasets_dir, trained_params, train_errors, train_cfg_by_id,
+                ): run_cfg
+                for run_cfg in config.test_runs
+            }
+            for idx, future in enumerate(as_completed(futures), 1):
+                _handle_test(future.result(), idx)
+    else:
+        for idx, run_cfg in enumerate(config.test_runs, 1):
+            _handle_test(
+                _execute_test_run(run_cfg, experiment_id, datasets_dir, trained_params, train_errors, train_cfg_by_id),
+                idx,
+            )
 
-        if run_result_t.error:
-            test_errors.append(run_cfg.run_id)
-            if verbose:
-                print(f"[{experiment_id}] ✗ test run '{run_cfg.run_id}' "
-                      f"failed: {run_result_t.error}")
-        elif verbose:
-            print(f"[{experiment_id}] ✓ test run '{run_cfg.run_id}' — "
-                  f"acc: {run_result_t.accuracy:.3f} "
-                  f"({run_result_t.n_correct}/{run_result_t.n_total})")
+    # ------------------------------------------------------------------
+    # Summary
+    # ------------------------------------------------------------------
 
-        write_json(run_result_t, exp_dir / f"test_{run_cfg.run_id}.json")
-
-    # --- Summary ---
     summary = ExperimentSummary(
         experiment_id=experiment_id,
         experiment_name=config.name,
         scheduled_time=scheduled_time,
         duration_seconds=time.monotonic() - wall_start,
-        n_train_runs=len(config.train_runs),
-        n_test_runs=len(config.test_runs),
+        n_train_runs=n_train,
+        n_test_runs=n_test,
         n_train_errors=len(train_errors),
         n_test_errors=len(test_errors),
         failed_train_run_ids=list(train_errors.keys()),
@@ -534,7 +560,7 @@ def run_experiment(
     write_json(summary, exp_dir / "experiment_summary.json")
 
     if verbose:
-        print(f"[{experiment_id}] Experiment done in {summary.duration_seconds:.1f}s. "
+        print(f"[{experiment_id}] Done in {summary.duration_seconds:.1f}s. "
               f"Errors: {summary.n_train_errors} train, {summary.n_test_errors} test. "
               f"Results in {exp_dir}")
 

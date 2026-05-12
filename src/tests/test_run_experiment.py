@@ -94,6 +94,14 @@ def _failing_train_fn(config, train_data, test_data, show_progress):
     raise RuntimeError("deliberate failure for testing")
 
 
+def _mock_train_fn_fail_on_seed_99(config, train_data, test_data, show_progress, epoch_callback=None):
+    """Module-level (picklable) version of a selective-failure mock.
+    Used by parallel tests that cannot pass closures to ProcessPoolExecutor."""
+    if config.seed == 99:
+        raise RuntimeError("deliberate failure: seed 99")
+    return _mock_train_fn(config, train_data, test_data, show_progress)
+
+
 # ---------------------------------------------------------------------------
 # Tests
 # ---------------------------------------------------------------------------
@@ -349,15 +357,17 @@ class TestValidation(unittest.TestCase):
         if self.results_dir.exists():
             self.assertEqual(len(list(self.results_dir.iterdir())), 0)
 
-    def test_max_workers_greater_than_one_raises(self):
+    def test_max_workers_one_is_sequential(self):
+        """max_workers=1 is treated as sequential (no subprocess overhead)."""
         config = ExperimentConfig(
-            name="parallel", description="",
+            name="seq_one", description="",
             train_runs=[TrainingRunConfig("L3_s0", _training_config(), "n4_dense")],
-            test_runs=[],
+            test_runs=[TestRunConfig("L3_s0", "L3_s0", "n4_dense")],
         )
-        with self.assertRaises(NotImplementedError):
-            run_experiment(config, self.datasets_dir, self.results_dir,
-                           train_fn=_mock_train_fn, max_workers=2, verbose=False, show_progress=False)
+        summary = run_experiment(config, self.datasets_dir, self.results_dir,
+                                 train_fn=_mock_train_fn, max_workers=1, verbose=False, show_progress=False)
+        self.assertEqual(summary.n_train_errors, 0)
+        self.assertEqual(summary.n_test_errors, 0)
 
 
 class TestTrainingStats(unittest.TestCase):
@@ -378,6 +388,117 @@ class TestTrainingStats(unittest.TestCase):
         _, _, train_results, _ = load_experiment(self.results_dir / summary.experiment_id)
         self.assertEqual(len(train_results[0].loss_history), 5)          # n_epochs=5
         self.assertEqual(len(train_results[0].train_accuracy_history), 5)
+
+
+class TestParallelExecution(unittest.TestCase):
+    """Verify that max_workers > 1 produces the same results as sequential execution."""
+
+    def setUp(self):
+        self.tmp = tempfile.mkdtemp()
+        self.datasets_dir = Path(self.tmp) / "datasets"
+        self.results_dir  = Path(self.tmp) / "results"
+        _write_fake_dataset(self.datasets_dir, "n4_dense")
+
+    def test_parallel_all_files_present(self):
+        config = ExperimentConfig(
+            name="par_happy", description="",
+            train_runs=[
+                TrainingRunConfig("L2_s0", _training_config(n_layers=2, seed=0), "n4_dense"),
+                TrainingRunConfig("L3_s0", _training_config(n_layers=3, seed=1), "n4_dense"),
+                TrainingRunConfig("L4_s0", _training_config(n_layers=4, seed=2), "n4_dense"),
+            ],
+            test_runs=[
+                TestRunConfig("L2_s0", "L2_s0", "n4_dense"),
+                TestRunConfig("L3_s0", "L3_s0", "n4_dense"),
+                TestRunConfig("L4_s0", "L4_s0", "n4_dense"),
+            ],
+        )
+        summary = run_experiment(config, self.datasets_dir, self.results_dir,
+                                 train_fn=_mock_train_fn, max_workers=2, verbose=False, show_progress=False)
+        exp_dir = self.results_dir / summary.experiment_id
+
+        self.assertEqual(summary.n_train_runs, 3)
+        self.assertEqual(summary.n_test_runs, 3)
+        self.assertEqual(summary.n_train_errors, 0)
+        self.assertEqual(summary.n_test_errors, 0)
+
+        self.assertTrue((exp_dir / "experiment_config.json").exists())
+        self.assertTrue((exp_dir / "experiment_summary.json").exists())
+        for run_id in ["L2_s0", "L3_s0", "L4_s0"]:
+            self.assertTrue((exp_dir / f"train_{run_id}.json").exists(), run_id)
+            self.assertTrue((exp_dir / f"test_{run_id}.json").exists(), run_id)
+
+        _, _, train_results, test_results = load_experiment(exp_dir)
+        self.assertEqual(len(train_results), 3)
+        self.assertEqual(len(test_results), 3)
+        for tr in train_results:
+            self.assertIsNone(tr.error)
+        for tr in test_results:
+            self.assertIsNone(tr.error)
+
+    def test_parallel_failure_cascades_to_test(self):
+        """A training run that fails must cause its dependent test run to fail too."""
+        config = ExperimentConfig(
+            name="par_fail", description="",
+            train_runs=[
+                # seed=99 triggers RuntimeError in _mock_train_fn_fail_on_seed_99
+                TrainingRunConfig("bad",  _training_config(seed=99), "n4_dense"),
+                TrainingRunConfig("good", _training_config(seed=0),  "n4_dense"),
+            ],
+            test_runs=[
+                TestRunConfig("bad",  "bad",  "n4_dense"),
+                TestRunConfig("good", "good", "n4_dense"),
+            ],
+        )
+        summary = run_experiment(config, self.datasets_dir, self.results_dir,
+                                 train_fn=_mock_train_fn_fail_on_seed_99, max_workers=2,
+                                 verbose=False, show_progress=False)
+
+        self.assertEqual(summary.n_train_errors, 1)
+        self.assertEqual(summary.n_test_errors, 1)
+        self.assertIn("bad",  summary.failed_train_run_ids)
+        self.assertNotIn("good", summary.failed_train_run_ids)
+        self.assertIn("bad",  summary.failed_test_run_ids)
+        self.assertNotIn("good", summary.failed_test_run_ids)
+
+        exp_dir = self.results_dir / summary.experiment_id
+        _, _, train_results, test_results = load_experiment(exp_dir)
+        bad_train  = next(r for r in train_results  if r.run_id == "bad")
+        good_train = next(r for r in train_results  if r.run_id == "good")
+        bad_test   = next(r for r in test_results   if r.run_id == "bad")
+        good_test  = next(r for r in test_results   if r.run_id == "good")
+
+        self.assertIsNotNone(bad_train.error)
+        self.assertIsNone(good_train.error)
+        self.assertIsNotNone(bad_test.error)
+        self.assertIsNone(good_test.error)
+
+    def test_parallel_matches_sequential_summary(self):
+        """Running the same config sequentially and in parallel must yield equal summaries."""
+        def make_config(name):
+            return ExperimentConfig(
+                name=name, description="",
+                train_runs=[
+                    TrainingRunConfig("L2", _training_config(n_layers=2, seed=0), "n4_dense"),
+                    TrainingRunConfig("L3", _training_config(n_layers=3, seed=1), "n4_dense"),
+                ],
+                test_runs=[
+                    TestRunConfig("L2", "L2", "n4_dense"),
+                    TestRunConfig("L3", "L3", "n4_dense"),
+                ],
+            )
+
+        seq_summary = run_experiment(make_config("seq"), self.datasets_dir, self.results_dir,
+                                     train_fn=_mock_train_fn, max_workers=None,
+                                     verbose=False, show_progress=False)
+        par_summary = run_experiment(make_config("par"), self.datasets_dir, self.results_dir,
+                                     train_fn=_mock_train_fn, max_workers=2,
+                                     verbose=False, show_progress=False)
+
+        self.assertEqual(seq_summary.n_train_runs,   par_summary.n_train_runs)
+        self.assertEqual(seq_summary.n_test_runs,    par_summary.n_test_runs)
+        self.assertEqual(seq_summary.n_train_errors, par_summary.n_train_errors)
+        self.assertEqual(seq_summary.n_test_errors,  par_summary.n_test_errors)
 
 
 if __name__ == "__main__":
