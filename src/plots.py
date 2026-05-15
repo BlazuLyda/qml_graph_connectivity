@@ -17,7 +17,7 @@ import matplotlib.pyplot as plt
 from matplotlib.figure import Figure
 import numpy as np
 
-from data_types import Dataset
+from data_types import Dataset, Graph
 from exp_utils import ExperimentSummary, TestRunResult, TrainingRunResult
 
 
@@ -95,10 +95,9 @@ def plot_predictions(
     params = {k: torch.as_tensor(v) for k, v in train_result.final_params.items()}
 
     y_hats, labels = [], []
-    with torch.no_grad():
-        for g in test_data.graphs:
-            y_hats.append(circuit.predict(params, g.edges).item())
-            labels.append(g.label)
+    for g in test_data.graphs:
+        y_hats.append(circuit.predict_value(params, g.edges))
+        labels.append(g.label)
 
     y_hats = np.array(y_hats)
     labels = np.array(labels)
@@ -223,6 +222,107 @@ def plot_variance(
     )
     fig.tight_layout()
     return fig
+
+
+def find_outlier_predictions(
+    train_result: TrainingRunResult,
+    test_data: Dataset,
+    n_outliers: int = 5,
+    mode: str = "extreme",
+) -> list[dict]:
+    """Identify graphs with notable predictions in the test set.
+
+    Parameters
+    ----------
+    n_outliers : how many to return
+    mode : "extreme"  -> top-n by |ŷ| (largest magnitude predictions)
+           "misclassified" -> only graphs where sign(ŷ) != label, sorted by
+                              |ŷ| (most-confident misclassifications first)
+           "ambiguous" -> top-n by smallest |ŷ| (closest to decision boundary)
+
+    Returns
+    -------
+    A list of dicts with keys:
+        graph_id      — index into test_data.graphs
+        graph         — the Graph object
+        y_hat         — model's predicted value
+        true_label    — the graph's label (-1 or +1)
+        correct       — whether sign(y_hat) matches true_label
+    """
+    from circuit import ConnectivityCircuit
+    import torch
+
+    circuit = ConnectivityCircuit(
+        train_result.config.training_config.into_circuit_spec()
+    )
+    params = {k: torch.as_tensor(v) for k, v in train_result.final_params.items()}
+
+    records = []
+    for idx, g in enumerate(test_data.graphs):
+        y_hat = float(circuit.predict_value(params, g.edges))
+        correct = (y_hat >= 0) == (g.label > 0)  # sign agreement with label
+        records.append({
+            "graph_id": idx,
+            "graph": g,
+            "y_hat": y_hat,
+            "true_label": g.label,
+            "correct": correct,
+        })
+
+    if mode == "extreme":
+        records.sort(key=lambda r: abs(r["y_hat"]), reverse=True)
+    elif mode == "misclassified":
+        records = [r for r in records if not r["correct"]]
+        records.sort(key=lambda r: abs(r["y_hat"]), reverse=True)
+    elif mode == "ambiguous":
+        records.sort(key=lambda r: abs(r["y_hat"]))
+    else:
+        raise ValueError(f"Unknown mode: {mode}")
+
+    return records[:n_outliers]
+
+
+def visualize_graph(
+    graph: Graph,
+    ax=None,
+    title: str | None = None,
+    layout: str = "spring",
+):
+    """Render a Graph using networkx.
+
+    Parameters
+    ----------
+    layout : "spring", "circular", or "kamada_kawai"
+    """
+    import networkx as nx
+
+    if ax is None:
+        fig, ax = plt.subplots(figsize=(4, 4))
+
+    nxg = nx.Graph()
+    nxg.add_nodes_from(range(graph.n_nodes))
+    nxg.add_edges_from(graph.edges)
+
+    layout_fns = {
+        "spring": nx.spring_layout,
+        "circular": nx.circular_layout,
+        "kamada_kawai": nx.kamada_kawai_layout,
+    }
+    # circular layout is most readable for small graphs where you want to
+    # compare topology across instances; spring is fine for one-offs.
+    pos = layout_fns[layout](nxg, seed=0) if layout == "spring" else layout_fns[layout](nxg)
+
+    node_color = "#a8d5e2" if graph.is_connected() else "#f4a3a3"
+    nx.draw_networkx_nodes(nxg, pos, ax=ax, node_color=node_color,
+                           node_size=400, edgecolors="black", linewidths=1)
+    nx.draw_networkx_edges(nxg, pos, ax=ax, width=1.5)
+    nx.draw_networkx_labels(nxg, pos, ax=ax, font_size=10)
+
+    label_str = "connected" if graph.is_connected() else "disconnected"
+    n_edges = len(graph.edges)
+    ax.set_title(title or f"n={graph.n_nodes}, {n_edges} edges, {label_str}")
+    ax.set_axis_off()
+    return ax
 
 
 # ---------------------------------------------------------------------------

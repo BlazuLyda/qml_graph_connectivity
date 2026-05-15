@@ -52,11 +52,11 @@ accept-reject to enforce 50/50 label balance.
 
 | Name | $n$ | $N_\text{train}$ | $N_\text{test}$ | Generator | Dataset seed |
 |---|---|---|---|---|---|
-| `n4_uniform` | 4 | 64 (full enumeration) | 64 (full enumeration) | enumerate all $2^6 = 64$ labeled graphs | n/a |
+| `n4_complete` | 4 | 64 (full enumeration) | 64 (full enumeration) | enumerate all $2^6 = 64$ labeled graphs | n/a |
 | `n6_uniform` | 6 | 200 | 1000 | uniform-$p$ mixture, balanced | 2346 |
 | `n8_uniform` | 8 | 200 | 1000 | uniform-$p$ mixture, balanced | 2347 |
 
-For `n4_uniform` specifically: enumerate all 64 graphs, label each as
+For `n4_complete` specifically: enumerate all 64 graphs, label each as
 connected or disconnected, use the same 64-graph set for both training
 and testing (no split). Subsample to 50/50 balance if needed, or leave
 imbalanced and report results accordingly.
@@ -118,7 +118,7 @@ Anchor: $(n=6, L=8, \text{epochs}=100, N_\text{train}=120)$ measured at
 **Purpose**: identify $L^*(n)$ as the smallest depth at which mean test
 accuracy exceeds 0.9.
 
-**Datasets**: `n4_uniform`, `n6_uniform`, `n8_uniform`.
+**Datasets**: `n4_complete`, `n6_uniform`, `n8_uniform`.
 
 **Training config**:
 
@@ -133,7 +133,7 @@ accuracy exceeds 0.9.
 **Runs per dataset**: 21. **Total runs**: 63.
 
 **Wall-clock**:
-- `n4_uniform`: ~7 min
+- `n4_complete`: ~7 min
 - `n6_uniform`: ~30 min
 - `n8_uniform`: ~5 hours
 
@@ -149,7 +149,7 @@ accuracy exceeds 0.9.
 $\Delta_{R_z} = \mathrm{acc}(\text{THREE\_AXIS}) - \mathrm{acc}(\text{TWO\_AXIS})$
 should be consistent with zero.
 
-**Datasets**: `n4_uniform`, `n6_uniform`. ($n=8$ excluded for compute.)
+**Datasets**: `n4_complete`, `n6_uniform`. ($n=8$ excluded for compute.)
 
 **Training config**:
 
@@ -167,7 +167,7 @@ the variational layer when `ansatz == THREE_AXIS`.
 **Runs per dataset**: 90. **Total runs**: 180.
 
 **Wall-clock**:
-- `n4_uniform`: ~15 min
+- `n4_complete`: ~15 min
 - `n6_uniform`: ~3 hours
 
 **Deliverables**:
@@ -218,7 +218,7 @@ quantum compute, plus negligible classical compute.
 Before launching any large batch:
 
 1. Generate datasets with the seeds specified in Section 3.
-2. Verify deduplication: train ∩ test = ∅ for `n6_uniform` and `n8_uniform`; `n4_uniform` deliberately has train = test.
+2. Verify deduplication: train ∩ test = ∅ for `n6_uniform` and `n8_uniform`; `n4_complete` deliberately has train = test.
 3. Verify label balance: each set is 50/50.
 4. Smoke-test: run one configuration from each RQ at 50 epochs and verify shape of output.
 5. Confirm `run_experiment_batch` is in resumable mode (saves per-run, skips completed runs on relaunch).
@@ -227,12 +227,12 @@ Before launching any large batch:
 
 **Batch 1 (RQ7 + RQ1 small, ~6h wall-clock)**:
 - RQ7 (15 runs, n=6)
-- RQ1 on `n4_uniform` (21 runs)
+- RQ1 on `n4_complete` (21 runs)
 - RQ1 on `n6_uniform` (21 runs)
 - RQ1 on `n8_uniform` (21 runs)
 
 **Batch 2 (RQ4, ~3h wall-clock)**:
-- RQ4 on `n4_uniform` (90 runs)
+- RQ4 on `n4_complete` (90 runs)
 - RQ4 on `n6_uniform` (90 runs)
 
 **Batch 3 (RQ3, after classical-baseline code is written)**:

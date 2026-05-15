@@ -20,6 +20,7 @@ class GeneratorType(Enum):
     ERDOS_RENYI   = "erdos_renyi"
     UNIFORM_P     = "uniform_p"     # p ~ U(0,1) per graph
     ENUMERATE_ALL = "enumerate_all" # full labeled-graph universe
+    POOL_PREFIX   = "pool_prefix"   # generate pool of pool_size, use first n_train as train
 
 
 @dataclass(frozen=True)
@@ -194,15 +195,20 @@ def generate_dataset(spec: DatasetSpec) -> tuple[Dataset, Dataset, dict]:
         p = spec.generator_params["p"]
         assert 0.0 < p < 1.0
         gen: GraphGenerator = lambda r: _generate_one_graph(spec.n_nodes, p, r)
-        train_graphs = _generate_balanced(spec.n_nodes, gen, rng)
+        train_graphs = _generate_balanced(spec.n_train // 2, gen, rng)
         train_edges  = {g.edges for g in train_graphs}
-        test_graphs  = _generate_balanced(spec.n_nodes, gen, rng, exclude=train_edges)
+        test_graphs  = _generate_balanced(spec.n_test  // 2, gen, rng, exclude=train_edges)
 
     elif spec.generator == GeneratorType.UNIFORM_P:
         gen = lambda r: _generate_one_graph_uniform_p(spec.n_nodes, r)
-        train_graphs = _generate_balanced(spec.n_nodes, gen, rng)
+        train_graphs = _generate_balanced(spec.n_train // 2, gen, rng)
         train_edges  = {g.edges for g in train_graphs}
-        test_graphs  = _generate_balanced(spec.n_nodes, gen, rng, exclude=train_edges)
+        test_graphs  = _generate_balanced(spec.n_test  // 2, gen, rng, exclude=train_edges)
+
+    elif spec.generator == GeneratorType.POOL_PREFIX:
+        raise ValueError(
+            "POOL_PREFIX generates a family of datasets — use generate_pool_family(spec) instead."
+        )
 
     elif spec.generator == GeneratorType.ENUMERATE_ALL:
         all_graphs = _enumerate_all_graphs(spec.n_nodes)
@@ -238,6 +244,74 @@ def generate_dataset(spec: DatasetSpec) -> tuple[Dataset, Dataset, dict]:
     }
 
     return train, test, statistics
+
+
+def generate_pool_family(
+    spec: DatasetSpec,
+) -> "list[tuple[str, Dataset, Dataset, DatasetSpec, dict]]":
+    """For POOL_PREFIX specs: generate pool + test exactly once; return one entry per n_train size.
+
+    generator_params must contain:
+      "pool_size"     — total pool size (even); all train sets are strict prefixes of it
+      "n_train_sizes" — list of ints, each ≤ pool_size and even
+
+    All returned entries share the identical test set (generated after the full pool,
+    excluding every pool graph). This guarantees test disjointness for every prefix.
+
+    Returns list of (name, train_dataset, test_dataset, child_spec, statistics).
+    """
+    assert spec.generator == GeneratorType.POOL_PREFIX
+    pool_size     = spec.generator_params["pool_size"]
+    n_train_sizes = spec.generator_params["n_train_sizes"]
+    assert pool_size % 2 == 0, "pool_size must be even"
+    assert all(0 < n <= pool_size and n % 2 == 0 for n in n_train_sizes), (
+        "every n_train_sizes entry must be even and ≤ pool_size"
+    )
+
+    rng = np.random.default_rng(spec.seed)
+    gen: GraphGenerator = lambda r: _generate_one_graph_uniform_p(spec.n_nodes, r)
+
+    # Generate full pool once — all train sets are strict prefixes
+    pool_graphs = _generate_balanced(pool_size // 2, gen, rng)
+    pool_edges  = {g.edges for g in pool_graphs}
+
+    # Generate the shared test set once, excluding the entire pool
+    test_graphs = _generate_balanced(spec.n_test // 2, gen, rng, exclude=pool_edges)
+    test_stats  = _compute_statistics(test_graphs)
+    generated_at = datetime.now().isoformat(timespec="seconds")
+
+    metadata_base = {
+        "spec_name": spec.name,
+        "n_nodes": spec.n_nodes,
+        "generator": spec.generator.value,
+        "generator_params": spec.generator_params,
+        "seed": spec.seed,
+    }
+
+    results = []
+    for n_train in n_train_sizes:
+        name = spec.name if n_train == pool_size else f"{spec.name}_{n_train}"
+        train_graphs = pool_graphs[:n_train]
+
+        child_spec = DatasetSpec(
+            name=name, n_nodes=spec.n_nodes,
+            n_train=n_train, n_test=spec.n_test,
+            generator=spec.generator,
+            generator_params=spec.generator_params,
+            seed=spec.seed,
+        )
+        train = Dataset(name=f"{name}_train", graphs=train_graphs,
+                        metadata={**metadata_base, "split": "train"})
+        test  = Dataset(name=f"{name}_test",  graphs=test_graphs,
+                        metadata={**metadata_base, "split": "test"})
+        stats = {
+            "generated_at": generated_at,
+            "train": _compute_statistics(train_graphs),
+            "test":  test_stats,
+        }
+        results.append((name, train, test, child_spec, stats))
+
+    return results
 
 
 # --- Serialization ---
@@ -306,36 +380,8 @@ def load_dataset_split(input_dir: str | Path) -> tuple[Dataset, Dataset, Dataset
 
 # --- The dataset matrix ---
 
-# Already generated
-DEFAULT_DATASET_SPECS = [
-    DatasetSpec(name="n4_sparse", n_nodes=4, n_train=120, n_test=40,
-                generator=GeneratorType.ERDOS_RENYI,
-                generator_params={"p": 0.40}, seed=0),
-    DatasetSpec(name="n4_dense",  n_nodes=4, n_train=120, n_test=40,
-                generator=GeneratorType.ERDOS_RENYI,
-                generator_params={"p": 0.70}, seed=1),
-    DatasetSpec(name="n6_sparse", n_nodes=6, n_train=120, n_test=40,
-                generator=GeneratorType.ERDOS_RENYI,
-                generator_params={"p": 0.30}, seed=2),
-    DatasetSpec(name="n6_dense",  n_nodes=6, n_train=120, n_test=40,
-                generator=GeneratorType.ERDOS_RENYI,
-                generator_params={"p": 0.55}, seed=3),
-    DatasetSpec(name="n8_sparse", n_nodes=8, n_train=120, n_test=40,
-                generator=GeneratorType.ERDOS_RENYI,
-                generator_params={"p": 0.25}, seed=4),
-    DatasetSpec(name="n8_dense",  n_nodes=8, n_train=120, n_test=40,
-                generator=GeneratorType.ERDOS_RENYI,
-                generator_params={"p": 0.45}, seed=5),
-]
-
-DATASET_SPECS_1 = [
-    DatasetSpec(name="n6_sparse", n_nodes=6, n_train=120, n_test=200,
-                generator=GeneratorType.ERDOS_RENYI,
-                generator_params={"p": 0.30}, seed=2345),
-]
-
 UNIFORM_DATASET_SPECS = [
-    DatasetSpec(name="n4_uniform", n_nodes=4, n_train=64, n_test=64,
+    DatasetSpec(name="n4_complete", n_nodes=4, n_train=64, n_test=64,
                 generator=GeneratorType.ENUMERATE_ALL,
                 generator_params={}, seed=0),
     DatasetSpec(name="n6_uniform", n_nodes=6, n_train=200, n_test=1000,
@@ -344,31 +390,43 @@ UNIFORM_DATASET_SPECS = [
     DatasetSpec(name="n8_uniform", n_nodes=8, n_train=200, n_test=1000,
                 generator=GeneratorType.UNIFORM_P,
                 generator_params={}, seed=2347),
-    DatasetSpec(name="n6_samples", n_nodes=6, n_train=400, n_test=1000,
-                generator=GeneratorType.UNIFORM_P,
-                generator_params={}, seed=2348),
 ]
 
+SPLIT_DATASET = [
+    # n6_samples: one spec generates pool + all prefix splits in a single RNG run
+    DatasetSpec(name="n6_samples", n_nodes=6, n_train=400, n_test=1000,
+                generator=GeneratorType.POOL_PREFIX,
+                generator_params={"pool_size": 400, "n_train_sizes": [20, 40, 80, 160, 320, 400]},
+                seed=2348),
+]
 
 def main(output_root: str | Path = "datasets") -> None:
     """Generate the uniform-p dataset matrix and write to disk."""
     output_root = Path(output_root)
     print(f"Generating datasets to {output_root}")
-    for spec in UNIFORM_DATASET_SPECS:
-        print(f"Generating {spec.name}... ", end="", flush=True)
-        train, test, stats = generate_dataset(spec)
-        save_dataset_split(train, test, spec, stats, output_root / spec.name)
+    for spec in SPLIT_DATASET:
+        if spec.generator == GeneratorType.POOL_PREFIX:
+            sizes = spec.generator_params["n_train_sizes"]
+            print(f"Generating {spec.name} pool family {sizes}...")
+            for name, train, test, child_spec, stats in generate_pool_family(spec):
+                save_dataset_split(train, test, child_spec, stats, output_root / name)
+                train_stats = stats["train"]
+                print(f"  {name}: train={len(train.graphs)}, test={len(test.graphs)}, "
+                      f"conn/disc={train_stats['n_connected']}/{train_stats['n_disconnected']}")
+        else:
+            print(f"Generating {spec.name}... ", end="", flush=True)
+            train, test, stats = generate_dataset(spec)
+            save_dataset_split(train, test, spec, stats, output_root / spec.name)
 
-        train_stats = stats["train"]
-        diam = train_stats["mean_diameter_when_connected"]
-        diam_str = f"{diam:.2f}" if diam is not None else "N/A"
-        print(
-            f"done. train: "
-            f"{train_stats['n_connected']}/{train_stats['n_disconnected']} (conn/disc), "
-            f"mean diameter (conn) = {diam_str}, "
-            f"mean edges = {train_stats['mean_edges']:.1f}"
-        )
-
+            train_stats = stats["train"]
+            diam = train_stats["mean_diameter_when_connected"]
+            diam_str = f"{diam:.2f}" if diam is not None else "N/A"
+            print(
+                f"done. train: "
+                f"{train_stats['n_connected']}/{train_stats['n_disconnected']} (conn/disc), "
+                f"mean diameter (conn) = {diam_str}, "
+                f"mean edges = {train_stats['mean_edges']:.1f}"
+            )
 
 if __name__ == "__main__":
     main()
