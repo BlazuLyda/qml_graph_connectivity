@@ -29,6 +29,7 @@ from exp_utils import (
     run_experiment,
     load_experiment,
 )
+from exp_utils import load_partial_experiment
 
 
 # ---------------------------------------------------------------------------
@@ -499,6 +500,187 @@ class TestParallelExecution(unittest.TestCase):
         self.assertEqual(seq_summary.n_test_runs,    par_summary.n_test_runs)
         self.assertEqual(seq_summary.n_train_errors, par_summary.n_train_errors)
         self.assertEqual(seq_summary.n_test_errors,  par_summary.n_test_errors)
+
+
+class TestResumeRun(unittest.TestCase):
+    """Resume contract: appending new runs must not disturb completed ones."""
+
+    def setUp(self):
+        self.tmp = tempfile.mkdtemp()
+        self.datasets_dir = Path(self.tmp) / "datasets"
+        self.results_dir  = Path(self.tmp) / "results"
+        _write_fake_dataset(self.datasets_dir, "n4_dense")
+
+    def _initial_run(self):
+        """Single-run baseline: train_run 'A' + test_run 'tA'."""
+        config = ExperimentConfig(
+            name="resume_test", description="baseline",
+            train_runs=[TrainingRunConfig("A", _training_config(seed=0), "n4_dense")],
+            test_runs=[TestRunConfig("tA", "A", "n4_dense")],
+        )
+        return run_experiment(
+            config, self.datasets_dir, self.results_dir,
+            train_fn=_mock_train_fn, verbose=False, show_progress=False,
+        )
+
+    def test_merged_config_has_union_of_run_ids(self):
+        """experiment_config.json on disk lists both prior and new runs in declaration order."""
+        s1 = self._initial_run()
+        exp_dir = self.results_dir / s1.experiment_id
+
+        # Resume with the prior run plus a new one in each phase.
+        cfg2 = ExperimentConfig(
+            name="resume_test", description="add B",
+            train_runs=[
+                TrainingRunConfig("A", _training_config(seed=0), "n4_dense"),  # already done
+                TrainingRunConfig("B", _training_config(seed=1), "n4_dense"),  # new
+            ],
+            test_runs=[
+                TestRunConfig("tA", "A", "n4_dense"),  # already done
+                TestRunConfig("tB", "B", "n4_dense"),  # new
+            ],
+        )
+        run_experiment(
+            cfg2, self.datasets_dir, self.results_dir,
+            train_fn=_mock_train_fn, verbose=False, show_progress=False,
+            resume_run=s1.experiment_id,
+        )
+
+        merged = ExperimentConfig.from_dict(
+            json.loads((exp_dir / "experiment_config.json").read_text())
+        )
+        self.assertEqual([r.run_id for r in merged.train_runs], ["A", "B"])
+        self.assertEqual([r.run_id for r in merged.test_runs],  ["tA", "tB"])
+
+    def test_completed_result_files_are_not_overwritten(self):
+        """Re-listing an already-completed run in the resume config must leave its result file untouched."""
+        s1 = self._initial_run()
+        exp_dir = self.results_dir / s1.experiment_id
+        train_a = exp_dir / "train_A.json"
+        test_ta = exp_dir / "test_tA.json"
+        train_a_before = train_a.read_text()
+        test_ta_before = test_ta.read_text()
+
+        cfg2 = ExperimentConfig(
+            name="resume_test", description="add B",
+            train_runs=[
+                TrainingRunConfig("A", _training_config(seed=0), "n4_dense"),
+                TrainingRunConfig("B", _training_config(seed=1), "n4_dense"),
+            ],
+            test_runs=[
+                TestRunConfig("tA", "A", "n4_dense"),
+                TestRunConfig("tB", "B", "n4_dense"),
+            ],
+        )
+        run_experiment(
+            cfg2, self.datasets_dir, self.results_dir,
+            train_fn=_mock_train_fn, verbose=False, show_progress=False,
+            resume_run=s1.experiment_id,
+        )
+
+        self.assertEqual(train_a.read_text(), train_a_before)
+        self.assertEqual(test_ta.read_text(), test_ta_before)
+
+    def test_new_runs_are_executed_and_recorded(self):
+        """Newly-added train/test runs produce their result files; summary reports them as added."""
+        s1 = self._initial_run()
+        exp_dir = self.results_dir / s1.experiment_id
+
+        cfg2 = ExperimentConfig(
+            name="resume_test", description="add B only",
+            train_runs=[TrainingRunConfig("B", _training_config(seed=1), "n4_dense")],
+            test_runs=[TestRunConfig("tB", "B", "n4_dense")],
+        )
+        s2 = run_experiment(
+            cfg2, self.datasets_dir, self.results_dir,
+            train_fn=_mock_train_fn, verbose=False, show_progress=False,
+            resume_run=s1.experiment_id,
+        )
+
+        # New result files exist
+        self.assertTrue((exp_dir / "train_B.json").exists())
+        self.assertTrue((exp_dir / "test_tB.json").exists())
+        # Summary counts the merged total + what was added in this call
+        self.assertEqual(s2.n_train_runs, 2)
+        self.assertEqual(s2.n_test_runs,  2)
+        self.assertEqual(s2.n_train_runs_added, 1)
+        self.assertEqual(s2.n_test_runs_added,  1)
+
+    def test_original_summary_preserved_and_resumed_summary_written(self):
+        """experiment_summary.json from the original run survives; a timestamped resume summary is added."""
+        s1 = self._initial_run()
+        exp_dir = self.results_dir / s1.experiment_id
+        original_summary = exp_dir / "experiment_summary.json"
+        original_content = original_summary.read_text()
+
+        cfg2 = ExperimentConfig(
+            name="resume_test", description="add B",
+            train_runs=[TrainingRunConfig("B", _training_config(seed=1), "n4_dense")],
+            test_runs=[TestRunConfig("tB", "B", "n4_dense")],
+        )
+        run_experiment(
+            cfg2, self.datasets_dir, self.results_dir,
+            train_fn=_mock_train_fn, verbose=False, show_progress=False,
+            resume_run=s1.experiment_id,
+        )
+
+        self.assertEqual(original_summary.read_text(), original_content)
+        resumed = list(exp_dir.glob("experiment_summary_resumed_*.json"))
+        self.assertEqual(len(resumed), 1)
+
+    def test_resume_with_identical_config_is_a_noop(self):
+        """Resuming with the same config executes nothing and leaves results bit-identical."""
+        s1 = self._initial_run()
+        exp_dir = self.results_dir / s1.experiment_id
+        train_a = exp_dir / "train_A.json"
+        test_ta = exp_dir / "test_tA.json"
+        before_train = train_a.read_text()
+        before_test  = test_ta.read_text()
+
+        same_config = ExperimentConfig(
+            name="resume_test", description="same",
+            train_runs=[TrainingRunConfig("A", _training_config(seed=0), "n4_dense")],
+            test_runs=[TestRunConfig("tA", "A", "n4_dense")],
+        )
+        s2 = run_experiment(
+            same_config, self.datasets_dir, self.results_dir,
+            train_fn=_mock_train_fn, verbose=False, show_progress=False,
+            resume_run=s1.experiment_id,
+        )
+
+        self.assertEqual(s2.n_train_runs_added, 0)
+        self.assertEqual(s2.n_test_runs_added,  0)
+        self.assertEqual(train_a.read_text(), before_train)
+        self.assertEqual(test_ta.read_text(), before_test)
+
+    def test_missing_resume_directory_raises(self):
+        """resume_run pointing at a nonexistent directory must fail fast, not silently start over."""
+        config = ExperimentConfig(
+            name="resume_test", description="bad resume",
+            train_runs=[TrainingRunConfig("A", _training_config(seed=0), "n4_dense")],
+            test_runs=[TestRunConfig("tA", "A", "n4_dense")],
+        )
+        with self.assertRaises(AssertionError):
+            run_experiment(
+                config, self.datasets_dir, self.results_dir,
+                train_fn=_mock_train_fn, verbose=False, show_progress=False,
+                resume_run="does_not_exist_anywhere",
+            )
+
+    def test_resume_dir_without_experiment_config_raises(self):
+        """Existing directory but missing experiment_config.json must fail fast."""
+        (self.results_dir / "no_config_dir").mkdir(parents=True)
+        config = ExperimentConfig(
+            name="resume_test", description="empty dir",
+            train_runs=[TrainingRunConfig("A", _training_config(seed=0), "n4_dense")],
+            test_runs=[TestRunConfig("tA", "A", "n4_dense")],
+        )
+        with self.assertRaises(AssertionError):
+            run_experiment(
+                config, self.datasets_dir, self.results_dir,
+                train_fn=_mock_train_fn, verbose=False, show_progress=False,
+                resume_run="no_config_dir",
+            )
 
 
 if __name__ == "__main__":

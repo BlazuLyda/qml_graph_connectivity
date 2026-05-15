@@ -1,4 +1,6 @@
 from dataclasses import dataclass
+from enum import Enum
+from sched import scheduler
 import torch
 import numpy as np
 from tqdm.auto import tqdm
@@ -6,7 +8,19 @@ from tqdm.auto import tqdm
 from circuit import AnsatzType, CircuitSpec, ConnectivityCircuit, ReuploadingType
 from data_types import Dataset
 
-@dataclass
+
+@dataclass(frozen=True)
+class LRScheduleConfig:
+    """Step decay: multiply lr by `gamma` at each of the listed epochs.
+    
+    Example: LRScheduleConfig(milestones=(300,), gamma=0.1) drops the lr
+    by 10x at epoch 300.
+    """
+    milestones: tuple[int, ...]
+    gamma: float = 0.1
+
+
+@dataclass(frozen=True)
 class TrainingConfig:
     n_qubits: int
     n_layers: int
@@ -18,6 +32,7 @@ class TrainingConfig:
     # optimizer-specific (Adam):
     beta_1: float = 0.9
     beta_2: float = 0.999
+    lr_schedule: LRScheduleConfig | None = None
 
     def into_circuit_spec(self) -> CircuitSpec:
         return CircuitSpec(
@@ -28,7 +43,7 @@ class TrainingConfig:
         )
 
 
-@dataclass
+@dataclass(frozen=True)
 class TrainingResult:
     config: TrainingConfig
     final_params: dict[str, np.ndarray]
@@ -63,6 +78,15 @@ def train(
     trainable_params = [p for p in params.values() if p.requires_grad]
     optimizer = torch.optim.Adam(trainable_params, lr=config.learning_rate, betas=(config.beta_1, config.beta_2))
 
+    # Build optional lr scheduler. Stepping it once per epoch produces step decay.
+    scheduler = None
+    if config.lr_schedule is not None:
+        scheduler = torch.optim.lr_scheduler.MultiStepLR(
+            optimizer,
+            milestones=list(config.lr_schedule.milestones),
+            gamma=config.lr_schedule.gamma,
+        )
+
     # Statistics through the training process for plotting
     loss_history = np.zeros(config.n_epochs)
     train_acc_history = np.zeros(config.n_epochs)
@@ -87,6 +111,8 @@ def train(
         # Backward pass + parameter update
         loss.backward()
         optimizer.step()
+        if scheduler is not None:
+            scheduler.step()
 
         # Record statistics for this epoch
         loss_history[epoch] = loss.item()

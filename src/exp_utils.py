@@ -26,6 +26,8 @@ import numpy as np
 import torch
 from concurrent.futures import ProcessPoolExecutor, as_completed
 
+import pandas as pd
+
 from data_types import Dataset
 from training import TrainingConfig, TrainingResult, train
 from circuit import AnsatzType, ReuploadingType, ConnectivityCircuit
@@ -202,20 +204,26 @@ class TestRunResult:
 class ExperimentSummary:
     experiment_id: str        # "{name}_{YYYYMMDD_HHMMSS}"
     experiment_name: str
-    scheduled_time: str       # ISO 8601, start of run_experiment call
-    duration_seconds: float   # wall time for the full experiment
-    n_train_runs: int
-    n_test_runs: int
-    n_train_errors: int
-    n_test_errors: int
+    scheduled_time: str       # ISO 8601, start of this run_experiment call
+    duration_seconds: float   # wall time for this run_experiment call only
+    n_train_runs: int         # total train runs in the (merged) experiment config
+    n_test_runs: int          # total test runs in the (merged) experiment config
+    n_train_errors: int       # total train errors across all sessions
+    n_test_errors: int        # total test errors across all sessions
     failed_train_run_ids: list[str]
     failed_test_run_ids: list[str]
+    n_train_runs_added: int = 0  # train runs actually executed in this call
+    n_test_runs_added: int = 0   # test runs actually executed in this call
 
     def to_dict(self) -> dict:
         return asdict(self)
 
     @classmethod
     def from_dict(cls, d: dict) -> ExperimentSummary:
+        # Backwards-compatible with summaries written before n_*_added existed.
+        d = dict(d)
+        d.setdefault("n_train_runs_added", 0)
+        d.setdefault("n_test_runs_added", 0)
         return cls(**d)
 
 
@@ -341,6 +349,7 @@ def _execute_test_run(
         if train_run_id in train_errors:
             raise RuntimeError(f"referenced training run '{train_run_id}' failed: {train_errors[train_run_id]}")
         _, test_data, _ = load_dataset_split(datasets_dir / run_cfg.dataset_name)
+        assert isinstance(test_data, Dataset), f"_execute_test_run expects a non empty testset from dataset {run_cfg.dataset_name}"
         circuit = ConnectivityCircuit(
             spec=train_cfg_by_id[train_run_id].training_config.into_circuit_spec()
         )
@@ -380,6 +389,30 @@ def _execute_test_run(
 # Validation
 # ---------------------------------------------------------------------------
 
+def _merge_configs(existing: ExperimentConfig, new: ExperimentConfig) -> ExperimentConfig:
+    """Combine existing + new configs for a resumed experiment.
+
+    Run IDs already in the existing config win on overlap: the existing
+    TrainingRunConfig / TestRunConfig instance is kept and the new config's
+    same-id entry is dropped silently. This matches the documented contract
+    (the existing on-disk result file is consistent with the existing config,
+    so we must not redefine it). Net effect: the merged config is the
+    existing config + any genuinely-new entries from the new config.
+    """
+    existing_train_ids = {r.run_id for r in existing.train_runs}
+    new_train_runs     = [r for r in new.train_runs if r.run_id not in existing_train_ids]
+
+    existing_test_ids = {r.run_id for r in existing.test_runs}
+    new_test_runs     = [r for r in new.test_runs if r.run_id not in existing_test_ids]
+
+    return ExperimentConfig(
+        name=existing.name,
+        description=existing.description,
+        train_runs=existing.train_runs + new_train_runs,
+        test_runs=existing.test_runs + new_test_runs,
+    )
+
+
 def _validate(config: ExperimentConfig, datasets_dir: Path) -> None:
     train_ids = [r.run_id for r in config.train_runs]
     assert len(train_ids) == len(set(train_ids)), \
@@ -415,6 +448,7 @@ def run_experiment(
     max_workers: int | None = None,
     show_progress: bool = True,
     verbose: bool = True,
+    resume_run: str | None = None
 ) -> ExperimentSummary:
     """Run all training and test runs defined in config.
 
@@ -437,6 +471,15 @@ def run_experiment(
     partial results are recoverable if the process is interrupted. The
     experiment_summary.json is written last, once all runs have finished.
 
+    If resume_run is provided, the experiment will work on a directory specified
+    by the resume_run string. First, the existing config and result files will
+    be loaded to determine the previous state of the experiment. Then, the previous
+    config will be expanded with any new runs defined in the provided config. All
+    runs for which a result file already exists will be skipped, and only runs
+    without result files will be executed. This allows for safely adding new runs.
+    Lastly, the experiment summary with a suffix "_resumed_{timestamp}" will be
+    written to the experiment directory, preserving the existing summary file(s).
+
     Individual run failures are caught inside the worker functions and stored
     in the result's error field. They are never re-raised here, so one bad
     run never aborts the rest of the experiment.
@@ -447,28 +490,80 @@ def run_experiment(
     datasets_dir = Path(datasets_dir)
     results_dir  = Path(results_dir)
 
-    _validate(config, datasets_dir)
+    # Mutable state collected by the result handlers below (main process only).
+    # In resume mode, trained_params / train_errors are pre-populated from
+    # already-completed runs on disk so the test phase can use them.
+    trained_params:    dict[str, dict[str, np.ndarray]] = {}
+    train_errors:      dict[str, str] = {}
+    test_errors:       list[str] = []   # this session only
+    prior_test_errors: list[str] = []   # from already-completed test runs
 
-    experiment_id  = _make_experiment_id(config.name)
+    # Resolve if resuming an existing experiment or starting a new one.
+    if resume_run is not None:
+        experiment_id = resume_run
+        exp_dir = results_dir / experiment_id
+        config_path = exp_dir / "experiment_config.json"
+        assert exp_dir.is_dir(), f"resume_run directory not found: {exp_dir}"
+        assert config_path.exists(), f"resume_run directory missing experiment_config.json: {config_path}"
+
+        existing_config = ExperimentConfig.from_dict(json.loads(config_path.read_text()))
+        assert existing_config.name == config.name, "resume_run config name must match resumed config orignal name"
+
+        full_config = _merge_configs(existing_config, config)
+        write_json(full_config, config_path)
+        _validate(full_config, datasets_dir)  # validate after merge to allow cross-config refs
+
+        n_added_train_cfg = len(full_config.train_runs) - len(existing_config.train_runs)
+        n_added_test_cfg  = len(full_config.test_runs)  - len(existing_config.test_runs)
+        if verbose:
+            print(f"[{experiment_id}] Resuming experiment. experiment_config.json updated "
+                  f"(+{n_added_train_cfg} train, +{n_added_test_cfg} test run(s) appended).")
+
+        # Determine completed runs from on-disk result files.
+        _, _, prior_train_results, prior_test_results = load_partial_experiment(exp_dir)
+        completed_train_ids = {r.run_id for r in prior_train_results}
+        completed_test_ids  = {r.run_id for r in prior_test_results}
+
+        # Replay prior state so the test phase can use training output that
+        # finished in earlier sessions.
+        for r in prior_train_results:
+            if r.error is not None:
+                train_errors[r.run_id] = r.error
+            else:
+                trained_params[r.run_id] = r.final_params
+        prior_test_errors = [r.run_id for r in prior_test_results if r.error is not None]
+
+        exec_train_runs = [r for r in full_config.train_runs if r.run_id not in completed_train_ids]
+        exec_test_runs  = [r for r in full_config.test_runs  if r.run_id not in completed_test_ids]
+
+        if verbose:
+            print(f"[{experiment_id}] Already completed: "
+                  f"{len(completed_train_ids)} train, {len(completed_test_ids)} test.")
+            print(f"[{experiment_id}] Will execute: "
+                  f"{len(exec_train_runs)} train {[r.run_id for r in exec_train_runs]}, "
+                  f"{len(exec_test_runs)} test {[r.run_id for r in exec_test_runs]}.")
+    else:
+        _validate(config, datasets_dir)
+        experiment_id  = _make_experiment_id(config.name)
+        exp_dir = results_dir / experiment_id
+        exp_dir.mkdir(parents=True, exist_ok=True)
+        write_json(config, exp_dir / "experiment_config.json")
+        full_config = config
+        exec_train_runs = config.train_runs
+        exec_test_runs  = config.test_runs
+
+    # Time stamps
     scheduled_time = datetime.now().isoformat(timespec="seconds")
     wall_start     = time.monotonic()
 
-    exp_dir = results_dir / experiment_id
-    exp_dir.mkdir(parents=True, exist_ok=True)
-    write_json(config, exp_dir / "experiment_config.json")
-
     use_parallel = max_workers is not None and max_workers > 1
-    n_train = len(config.train_runs)
-    n_test  = len(config.test_runs)
+    n_train = len(exec_train_runs)   # number to execute *in this call*
+    n_test  = len(exec_test_runs)
 
     if verbose:
         mode = f"parallel (max_workers={max_workers})" if use_parallel else "sequential"
-        print(f"[{experiment_id}] Starting '{config.name}' — {n_train} train run(s), {n_test} test run(s), {mode}.")
-
-    # Mutable state collected by the result handlers below (main process only)
-    trained_params: dict[str, dict[str, np.ndarray]] = {}
-    train_errors:   dict[str, str] = {}
-    test_errors:    list[str] = []
+        print(f"[{experiment_id}] Starting '{full_config.name}' — "
+              f"{n_train} train run(s), {n_test} test run(s) to execute, {mode}.")
 
     # Closures called in the main process after each result arrives.
     # They are NOT sent to worker processes, so they can safely be closures.
@@ -503,12 +598,12 @@ def run_experiment(
                 executor.submit(
                     _execute_training_run, run_cfg, experiment_id, datasets_dir, train_fn, False,
                 ): run_cfg
-                for run_cfg in config.train_runs
+                for run_cfg in exec_train_runs
             }
             for idx, future in enumerate(as_completed(futures), 1):
                 _handle_train(future.result(), idx)
     else:
-        for idx, run_cfg in enumerate(config.train_runs, 1):
+        for idx, run_cfg in enumerate(exec_train_runs, 1):
             if verbose:
                 print(f"[{experiment_id}] ▶ train '{run_cfg.run_id}' ({idx}/{n_train})...")
             _handle_train(
@@ -522,7 +617,9 @@ def run_experiment(
     # Runs within this phase are independent and can be parallelised.
     # ------------------------------------------------------------------
 
-    train_cfg_by_id = {r.run_id: r for r in config.train_runs}
+    # full_config lookup so test runs can reference train configs that were
+    # completed in earlier sessions (and aren't in exec_train_runs).
+    train_cfg_by_id = {r.run_id: r for r in full_config.train_runs}
 
     if use_parallel:
         with ProcessPoolExecutor(max_workers=max_workers) as executor:
@@ -530,12 +627,12 @@ def run_experiment(
                 executor.submit(
                     _execute_test_run, run_cfg, experiment_id, datasets_dir, trained_params, train_errors, train_cfg_by_id,
                 ): run_cfg
-                for run_cfg in config.test_runs
+                for run_cfg in exec_test_runs
             }
             for idx, future in enumerate(as_completed(futures), 1):
                 _handle_test(future.result(), idx)
     else:
-        for idx, run_cfg in enumerate(config.test_runs, 1):
+        for idx, run_cfg in enumerate(exec_test_runs, 1):
             _handle_test(
                 _execute_test_run(run_cfg, experiment_id, datasets_dir, trained_params, train_errors, train_cfg_by_id),
                 idx,
@@ -545,24 +642,40 @@ def run_experiment(
     # Summary
     # ------------------------------------------------------------------
 
+    # train_errors / test_errors accumulate failures from this session.
+    # In resume mode, train_errors was pre-seeded with prior failures, so it
+    # already covers the whole experiment. prior_test_errors covers failed
+    # test runs from earlier sessions; combine with this session's test_errors.
+    all_failed_test_run_ids = prior_test_errors + test_errors
+
     summary = ExperimentSummary(
         experiment_id=experiment_id,
-        experiment_name=config.name,
+        experiment_name=full_config.name,
         scheduled_time=scheduled_time,
         duration_seconds=time.monotonic() - wall_start,
-        n_train_runs=n_train,
-        n_test_runs=n_test,
+        n_train_runs=len(full_config.train_runs),
+        n_test_runs=len(full_config.test_runs),
         n_train_errors=len(train_errors),
-        n_test_errors=len(test_errors),
+        n_test_errors=len(all_failed_test_run_ids),
         failed_train_run_ids=list(train_errors.keys()),
-        failed_test_run_ids=test_errors,
+        failed_test_run_ids=all_failed_test_run_ids,
+        n_train_runs_added=n_train,
+        n_test_runs_added=n_test,
     )
-    write_json(summary, exp_dir / "experiment_summary.json")
+
+    if resume_run is not None:
+        # Preserve any existing summary file(s); write a timestamped resume summary.
+        summary_filename = f"experiment_summary_resumed_{datetime.now().strftime('%Y%m%d_%H%M%S')}.json"
+    else:
+        summary_filename = "experiment_summary.json"
+    write_json(summary, exp_dir / summary_filename)
 
     if verbose:
+        added = (f"; added: +{summary.n_train_runs_added} train, +{summary.n_test_runs_added} test"
+                 if resume_run is not None else "")
         print(f"[{experiment_id}] Done in {summary.duration_seconds:.1f}s. "
-              f"Errors: {summary.n_train_errors} train, {summary.n_test_errors} test. "
-              f"Results in {exp_dir}")
+              f"Errors: {summary.n_train_errors} train, {summary.n_test_errors} test"
+              f"{added}. Summary: {summary_filename}. Results in {exp_dir}.")
 
     return summary
 
@@ -597,3 +710,92 @@ def load_experiment(
         test_results.append(TestRunResult.from_dict(json.loads(path.read_text())))
 
     return config, summary, train_results, test_results
+
+
+def load_partial_experiment(
+    experiment_dir: str | Path,
+) -> tuple[ExperimentConfig, ExperimentSummary | None, list[TrainingRunResult], list[TestRunResult]]:
+    """Load a possibly-incomplete experiment directory.
+
+    Same shape as load_experiment but tolerant of missing files: runs without
+    a result JSON are treated as not-yet-completed and omitted from the
+    returned lists, and a missing experiment_summary.json returns None instead
+    of raising. The experiment_config.json is still required — without it
+    there's no way to enumerate the expected runs.
+
+    Used by run_experiment(resume_run=...) to figure out which runs are
+    already done, but is also useful for introspecting an interrupted run.
+    """
+    experiment_dir = Path(experiment_dir)
+
+    config = ExperimentConfig.from_dict(
+        json.loads((experiment_dir / "experiment_config.json").read_text())
+    )
+
+    summary_path = experiment_dir / "experiment_summary.json"
+    summary: ExperimentSummary | None = (
+        ExperimentSummary.from_dict(json.loads(summary_path.read_text()))
+        if summary_path.exists() else None
+    )
+
+    train_results: list[TrainingRunResult] = []
+    for run_cfg in config.train_runs:
+        path = experiment_dir / f"train_{run_cfg.run_id}.json"
+        if path.exists():
+            train_results.append(TrainingRunResult.from_dict(json.loads(path.read_text())))
+
+    test_results: list[TestRunResult] = []
+    for run_cfg in config.test_runs:
+        path = experiment_dir / f"test_{run_cfg.run_id}.json"
+        if path.exists():
+            test_results.append(TestRunResult.from_dict(json.loads(path.read_text())))
+
+    return config, summary, train_results, test_results
+
+
+def load_exp_results_as_df(experiment_dir: str | Path) -> pd.DataFrame:
+    """Flatten an experiment into a one-row-per-training-run DataFrame.
+
+    Columns:
+      run_id, n_qubits, n_layers, ansatz, reuploading, n_epochs, seed,
+      trainset_name, train_acc, final_loss,
+      testset_name, test_acc
+
+    testset_name and test_acc are parallel tuples (one entry per test run that
+    referenced this training run). They preserve the test_runs declaration
+    order from the experiment config; tuples align positionally so
+    `dict(zip(row.testset_name, row.test_acc))` reconstructs the mapping.
+
+    Failed training runs are dropped; failed test runs are omitted from the
+    tuples of their parent training run.
+    """
+    _, _, train_results, test_results = load_experiment(experiment_dir)
+
+    tests_by_train: dict[str, list[TestRunResult]] = {}
+    for t in test_results:
+        if t.error is not None:
+            continue
+        tests_by_train.setdefault(t.config.train_run_id, []).append(t)
+
+    rows: list[dict] = []
+    for tr in train_results:
+        if tr.error is not None:
+            continue
+        tc = tr.config.training_config
+        related = tests_by_train.get(tr.run_id, [])
+        rows.append({
+            "run_id":        tr.run_id,
+            "n_qubits":      tc.n_qubits,
+            "n_layers":      tc.n_layers,
+            "ansatz":        tc.ansatz.value,
+            "reuploading":   tc.reuploading.value,
+            "n_epochs":      tc.n_epochs,
+            "seed":          tc.seed,
+            "trainset_name": tr.config.dataset_name,
+            "train_acc":     float(tr.train_accuracy_history[-1]),
+            "final_loss":    float(tr.loss_history[-1]),
+            "testset_name":  tuple(t.config.dataset_name for t in related),
+            "test_acc":      tuple(t.accuracy for t in related),
+        })
+
+    return pd.DataFrame(rows)
