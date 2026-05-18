@@ -1,0 +1,19 @@
+{
+  "name": "n6_samples_320",
+  "n_nodes": 6,
+  "n_train": 320,
+  "n_test": 1000,
+  "generator": "pool_prefix",
+  "generator_params": {
+    "pool_size": 400,
+    "n_train_sizes": [
+      20,
+      40,
+      80,
+      160,
+      320,
+      400
+    ]
+  },
+  "seed": 2348
+}

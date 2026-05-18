@@ -16,6 +16,7 @@ from pathlib import Path
 import matplotlib.pyplot as plt
 from matplotlib.figure import Figure
 import numpy as np
+import pandas as pd
 
 from data_types import Dataset, Graph
 from exp_utils import ExperimentSummary, TestRunResult, TrainingRunResult
@@ -322,6 +323,73 @@ def visualize_graph(
     n_edges = len(graph.edges)
     ax.set_title(title or f"n={graph.n_nodes}, {n_edges} edges, {label_str}")
     ax.set_axis_off()
+    return ax
+
+
+def plot_rq1_accuracy_vs_L(
+    df: pd.DataFrame, # DataFrame defined by function exp_utils.load_exp_results_as_df
+    trainset: str, # Defines trained models
+    plot_train_acc: bool, # Whether to plot train accuracy curve
+    testset: str, # Defines test set to evaluate the models on
+    ax=None, # Optional axis to plot on for composite figures
+):
+    """Plot test accuracy vs number of layers for models trained on `trainset`,
+    evaluated on `testset` (which may differ from `trainset`).
+
+    Aggregates across seeds: shows mean ± SD curves with each seed's point
+    overlaid as a faint scatter. If `plot_train_acc` is True, the train
+    accuracy curve (always evaluated on `trainset`) is overlaid in blue.
+    """
+    # Rows whose training run used `trainset`.
+    sub = df[df["trainset_name"] == trainset]
+    if sub.empty:
+        raise KeyError(f"trainset {trainset!r} not in DataFrame. "
+                       f"Available: {sorted(df['trainset_name'].unique().tolist())}")
+
+    # Long-form view: one row per (training_run, test_run) pair.
+    long = sub.explode(["testset_name", "test_acc"])
+    long = long[long["testset_name"] == testset]
+    if long.empty:
+        available = sorted({t for tup in sub["testset_name"] for t in tup})
+        raise KeyError(f"testset {testset!r} has no test runs for trainset {trainset!r}. "
+                       f"Available test sets: {available}")
+    long = long.copy()
+    long["test_acc"] = long["test_acc"].astype(float)
+
+    test_agg = (long.groupby("n_layers")
+                    .agg(mean=("test_acc", "mean"), sd=("test_acc", "std"))
+                    .reset_index()
+                    .sort_values("n_layers"))
+
+    if ax is None:
+        _, ax = plt.subplots(figsize=(8, 5))
+
+    if plot_train_acc:
+        train_agg = (sub.groupby("n_layers")
+                        .agg(mean=("train_acc", "mean"), sd=("train_acc", "std"))
+                        .reset_index()
+                        .sort_values("n_layers"))
+        ax.scatter(sub["n_layers"], sub["train_acc"], color="#1f77b4",
+                   alpha=0.25, s=20, zorder=1)
+        ax.errorbar(train_agg["n_layers"], train_agg["mean"], yerr=train_agg["sd"],
+                    color="#1f77b4", marker="o", capsize=4, linewidth=1.5,
+                    label=f"Train ({trainset})", zorder=2)
+
+    ax.scatter(long["n_layers"], long["test_acc"], color="#d62728",
+               alpha=0.25, s=20, zorder=1)
+    ax.errorbar(test_agg["n_layers"], test_agg["mean"], yerr=test_agg["sd"],
+                color="#d62728", marker="s", capsize=4, linewidth=1.5,
+                label=f"Test ({testset})", zorder=2)
+
+    ax.axhline(0.5, color="gray", linestyle=":", alpha=0.5, label="Random baseline")
+
+    ax.set_xlabel("Number of layers $L$")
+    ax.set_ylabel("Accuracy")
+    ax.set_title(f"Accuracy vs depth — train: {trainset}, test: {testset}")
+    ax.set_xticks(sorted(long["n_layers"].unique()))
+    ax.grid(True, alpha=0.3)
+    ax.legend(loc="lower right", fontsize=9)
+
     return ax
 
 

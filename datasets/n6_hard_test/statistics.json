@@ -1,0 +1,12 @@
+{
+  "generated_at": "2026-05-15T17:54:30",
+  "test": {
+    "n_total": 400,
+    "n_connected": 200,
+    "n_disconnected": 200,
+    "mean_edges": 5.1125,
+    "std_edges": 0.7680128579652816,
+    "mean_diameter_when_connected": 4.985,
+    "max_diameter_when_connected": 5
+  }
+}

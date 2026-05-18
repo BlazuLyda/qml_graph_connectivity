@@ -1,0 +1,16 @@
+{
+  "name": "n6_hard_test",
+  "n_nodes": 6,
+  "n_train": 0,
+  "n_test": 400,
+  "generator": "hard_test",
+  "generator_params": {
+    "target_diameter_weights": {
+      "2": 0.05,
+      "3": 0.1,
+      "4": 0.15,
+      "5": 20
+    }
+  },
+  "seed": 2349
+}

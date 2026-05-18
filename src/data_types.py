@@ -5,9 +5,10 @@ from typing import Any
 class AnsatzType(Enum):
     ONE_AXIS = "rx"     # W = Rx(theta) on each qubit
     TWO_AXIS = "rx_ry"  # W = Rx(theta_1) Ry(theta_2) on each qubit
+    THREE_AXIS = "rx_ry_rz"  # W = Rx(theta_1) Ry(theta_2) Rz(theta_3) on each qubit
 
     def thetas_per_layer(self) -> int:
-        return {AnsatzType.ONE_AXIS: 1, AnsatzType.TWO_AXIS: 2}[self]
+        return {AnsatzType.ONE_AXIS: 1, AnsatzType.TWO_AXIS: 2, AnsatzType.THREE_AXIS: 3}[self]
 
 
 class ReuploadingType(Enum):

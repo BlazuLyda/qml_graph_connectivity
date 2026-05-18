@@ -1,0 +1,9 @@
+{
+  "name": "n8_uniform",
+  "n_nodes": 8,
+  "n_train": 200,
+  "n_test": 1000,
+  "generator": "uniform_p",
+  "generator_params": {},
+  "seed": 2347
+}

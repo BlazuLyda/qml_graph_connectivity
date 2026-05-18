@@ -91,6 +91,10 @@ class ConnectivityCircuit:
             elif self.ansatz == AnsatzType.TWO_AXIS:
                 qml.RX(theta[0], wires=q)
                 qml.RY(theta[1], wires=q)
+            elif self.ansatz == AnsatzType.THREE_AXIS:
+                qml.RX(theta[0], wires=q)
+                qml.RY(theta[1], wires=q)
+                qml.RZ(theta[2], wires=q)
 
 
     def get_theta_for_layer(self, layer_idx: int, thetas: torch.Tensor) -> list[torch.Tensor]:
