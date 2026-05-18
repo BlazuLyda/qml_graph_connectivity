@@ -1,0 +1,12 @@
+{
+  "experiment_id": "rq1_depth_sweep_20260513_030311",
+  "experiment_name": "rq1_depth_sweep",
+  "scheduled_time": "2026-05-13T03:03:11",
+  "duration_seconds": 28919.766231364993,
+  "n_train_runs": 63,
+  "n_test_runs": 63,
+  "n_train_errors": 0,
+  "n_test_errors": 0,
+  "failed_train_run_ids": [],
+  "failed_test_run_ids": []
+}

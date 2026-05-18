@@ -1,0 +1,15 @@
+{
+  "run_id": "L3_s2",
+  "experiment_id": "n4_dense_variance_l3_20260512_213345",
+  "timestamp": "2026-05-12T21:37:21",
+  "duration_seconds": 0.7871601379993081,
+  "config": {
+    "run_id": "L3_s2",
+    "train_run_id": "L3_s2",
+    "dataset_name": "n4_dense"
+  },
+  "n_correct": 37,
+  "n_total": 40,
+  "accuracy": 0.925,
+  "error": null
+}

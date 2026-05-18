@@ -1,0 +1,28 @@
+{
+  "name": "n4_complete_l1",
+  "description": "n4_complete, TWO_AXIS VARIED, L=1, seed=4",
+  "train_runs": [
+    {
+      "run_id": "train",
+      "training_config": {
+        "n_qubits": 4,
+        "n_layers": 1,
+        "ansatz": "rx_ry",
+        "reuploading": "varied",
+        "n_epochs": 400,
+        "learning_rate": 0.05,
+        "seed": 4,
+        "beta_1": 0.9,
+        "beta_2": 0.999
+      },
+      "dataset_name": "n4_complete"
+    }
+  ],
+  "test_runs": [
+    {
+      "run_id": "test",
+      "train_run_id": "train",
+      "dataset_name": "n4_complete"
+    }
+  ]
+}

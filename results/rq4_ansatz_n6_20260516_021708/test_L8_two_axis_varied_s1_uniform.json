@@ -1,0 +1,15 @@
+{
+  "run_id": "L8_two_axis_varied_s1_uniform",
+  "experiment_id": "rq4_ansatz_n6_20260516_021708",
+  "timestamp": "2026-05-17T15:09:10",
+  "duration_seconds": 64.82232220697915,
+  "config": {
+    "run_id": "L8_two_axis_varied_s1_uniform",
+    "train_run_id": "L8_two_axis_varied_s1",
+    "dataset_name": "n6_uniform"
+  },
+  "n_correct": 918,
+  "n_total": 1000,
+  "accuracy": 0.918,
+  "error": null
+}

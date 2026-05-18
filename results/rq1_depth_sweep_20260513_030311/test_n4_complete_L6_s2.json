@@ -1,0 +1,15 @@
+{
+  "run_id": "n4_complete_L6_s2",
+  "experiment_id": "rq1_depth_sweep_20260513_030311",
+  "timestamp": "2026-05-13T11:01:44",
+  "duration_seconds": 1.7938719739904627,
+  "config": {
+    "run_id": "n4_complete_L6_s2",
+    "train_run_id": "n4_complete_L6_s2",
+    "dataset_name": "n4_complete"
+  },
+  "n_correct": 64,
+  "n_total": 64,
+  "accuracy": 1.0,
+  "error": null
+}

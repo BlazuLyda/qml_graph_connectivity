@@ -1,0 +1,1093 @@
+{
+  "name": "rq1_n6_deep",
+  "description": "RQ1 deep training on n6_uniform: TWO_AXIS VARIED, L\u2208{1,2,3,4,6,8,12}, 5 seeds, 400 epochs, lr=0.05 with 10x decay at epoch 300, beta_2=0.99.",
+  "train_runs": [
+    {
+      "run_id": "n6_uniform_L1_s0",
+      "training_config": {
+        "n_qubits": 6,
+        "n_layers": 1,
+        "ansatz": "rx_ry",
+        "reuploading": "varied",
+        "n_epochs": 400,
+        "learning_rate": 0.05,
+        "seed": 9364,
+        "beta_1": 0.9,
+        "beta_2": 0.99,
+        "lr_schedule": {
+          "milestones": [
+            300
+          ],
+          "gamma": 0.1
+        }
+      },
+      "dataset_name": "n6_uniform"
+    },
+    {
+      "run_id": "n6_uniform_L1_s1",
+      "training_config": {
+        "n_qubits": 6,
+        "n_layers": 1,
+        "ansatz": "rx_ry",
+        "reuploading": "varied",
+        "n_epochs": 400,
+        "learning_rate": 0.05,
+        "seed": 9762,
+        "beta_1": 0.9,
+        "beta_2": 0.99,
+        "lr_schedule": {
+          "milestones": [
+            300
+          ],
+          "gamma": 0.1
+        }
+      },
+      "dataset_name": "n6_uniform"
+    },
+    {
+      "run_id": "n6_uniform_L1_s2",
+      "training_config": {
+        "n_qubits": 6,
+        "n_layers": 1,
+        "ansatz": "rx_ry",
+        "reuploading": "varied",
+        "n_epochs": 400,
+        "learning_rate": 0.05,
+        "seed": 5601,
+        "beta_1": 0.9,
+        "beta_2": 0.99,
+        "lr_schedule": {
+          "milestones": [
+            300
+          ],
+          "gamma": 0.1
+        }
+      },
+      "dataset_name": "n6_uniform"
+    },
+    {
+      "run_id": "n6_uniform_L1_s3",
+      "training_config": {
+        "n_qubits": 6,
+        "n_layers": 1,
+        "ansatz": "rx_ry",
+        "reuploading": "varied",
+        "n_epochs": 400,
+        "learning_rate": 0.05,
+        "seed": 3336,
+        "beta_1": 0.9,
+        "beta_2": 0.99,
+        "lr_schedule": {
+          "milestones": [
+            300
+          ],
+          "gamma": 0.1
+        }
+      },
+      "dataset_name": "n6_uniform"
+    },
+    {
+      "run_id": "n6_uniform_L1_s4",
+      "training_config": {
+        "n_qubits": 6,
+        "n_layers": 1,
+        "ansatz": "rx_ry",
+        "reuploading": "varied",
+        "n_epochs": 400,
+        "learning_rate": 0.05,
+        "seed": 2373,
+        "beta_1": 0.9,
+        "beta_2": 0.99,
+        "lr_schedule": {
+          "milestones": [
+            300
+          ],
+          "gamma": 0.1
+        }
+      },
+      "dataset_name": "n6_uniform"
+    },
+    {
+      "run_id": "n6_uniform_L2_s0",
+      "training_config": {
+        "n_qubits": 6,
+        "n_layers": 2,
+        "ansatz": "rx_ry",
+        "reuploading": "varied",
+        "n_epochs": 400,
+        "learning_rate": 0.05,
+        "seed": 8413,
+        "beta_1": 0.9,
+        "beta_2": 0.99,
+        "lr_schedule": {
+          "milestones": [
+            300
+          ],
+          "gamma": 0.1
+        }
+      },
+      "dataset_name": "n6_uniform"
+    },
+    {
+      "run_id": "n6_uniform_L2_s1",
+      "training_config": {
+        "n_qubits": 6,
+        "n_layers": 2,
+        "ansatz": "rx_ry",
+        "reuploading": "varied",
+        "n_epochs": 400,
+        "learning_rate": 0.05,
+        "seed": 3339,
+        "beta_1": 0.9,
+        "beta_2": 0.99,
+        "lr_schedule": {
+          "milestones": [
+            300
+          ],
+          "gamma": 0.1
+        }
+      },
+      "dataset_name": "n6_uniform"
+    },
+    {
+      "run_id": "n6_uniform_L2_s2",
+      "training_config": {
+        "n_qubits": 6,
+        "n_layers": 2,
+        "ansatz": "rx_ry",
+        "reuploading": "varied",
+        "n_epochs": 400,
+        "learning_rate": 0.05,
+        "seed": 9532,
+        "beta_1": 0.9,
+        "beta_2": 0.99,
+        "lr_schedule": {
+          "milestones": [
+            300
+          ],
+          "gamma": 0.1
+        }
+      },
+      "dataset_name": "n6_uniform"
+    },
+    {
+      "run_id": "n6_uniform_L2_s3",
+      "training_config": {
+        "n_qubits": 6,
+        "n_layers": 2,
+        "ansatz": "rx_ry",
+        "reuploading": "varied",
+        "n_epochs": 400,
+        "learning_rate": 0.05,
+        "seed": 2976,
+        "beta_1": 0.9,
+        "beta_2": 0.99,
+        "lr_schedule": {
+          "milestones": [
+            300
+          ],
+          "gamma": 0.1
+        }
+      },
+      "dataset_name": "n6_uniform"
+    },
+    {
+      "run_id": "n6_uniform_L2_s4",
+      "training_config": {
+        "n_qubits": 6,
+        "n_layers": 2,
+        "ansatz": "rx_ry",
+        "reuploading": "varied",
+        "n_epochs": 400,
+        "learning_rate": 0.05,
+        "seed": 1783,
+        "beta_1": 0.9,
+        "beta_2": 0.99,
+        "lr_schedule": {
+          "milestones": [
+            300
+          ],
+          "gamma": 0.1
+        }
+      },
+      "dataset_name": "n6_uniform"
+    },
+    {
+      "run_id": "n6_uniform_L3_s0",
+      "training_config": {
+        "n_qubits": 6,
+        "n_layers": 3,
+        "ansatz": "rx_ry",
+        "reuploading": "varied",
+        "n_epochs": 400,
+        "learning_rate": 0.05,
+        "seed": 8230,
+        "beta_1": 0.9,
+        "beta_2": 0.99,
+        "lr_schedule": {
+          "milestones": [
+            300
+          ],
+          "gamma": 0.1
+        }
+      },
+      "dataset_name": "n6_uniform"
+    },
+    {
+      "run_id": "n6_uniform_L3_s1",
+      "training_config": {
+        "n_qubits": 6,
+        "n_layers": 3,
+        "ansatz": "rx_ry",
+        "reuploading": "varied",
+        "n_epochs": 400,
+        "learning_rate": 0.05,
+        "seed": 1941,
+        "beta_1": 0.9,
+        "beta_2": 0.99,
+        "lr_schedule": {
+          "milestones": [
+            300
+          ],
+          "gamma": 0.1
+        }
+      },
+      "dataset_name": "n6_uniform"
+    },
+    {
+      "run_id": "n6_uniform_L3_s2",
+      "training_config": {
+        "n_qubits": 6,
+        "n_layers": 3,
+        "ansatz": "rx_ry",
+        "reuploading": "varied",
+        "n_epochs": 400,
+        "learning_rate": 0.05,
+        "seed": 3351,
+        "beta_1": 0.9,
+        "beta_2": 0.99,
+        "lr_schedule": {
+          "milestones": [
+            300
+          ],
+          "gamma": 0.1
+        }
+      },
+      "dataset_name": "n6_uniform"
+    },
+    {
+      "run_id": "n6_uniform_L3_s3",
+      "training_config": {
+        "n_qubits": 6,
+        "n_layers": 3,
+        "ansatz": "rx_ry",
+        "reuploading": "varied",
+        "n_epochs": 400,
+        "learning_rate": 0.05,
+        "seed": 8535,
+        "beta_1": 0.9,
+        "beta_2": 0.99,
+        "lr_schedule": {
+          "milestones": [
+            300
+          ],
+          "gamma": 0.1
+        }
+      },
+      "dataset_name": "n6_uniform"
+    },
+    {
+      "run_id": "n6_uniform_L3_s4",
+      "training_config": {
+        "n_qubits": 6,
+        "n_layers": 3,
+        "ansatz": "rx_ry",
+        "reuploading": "varied",
+        "n_epochs": 400,
+        "learning_rate": 0.05,
+        "seed": 3302,
+        "beta_1": 0.9,
+        "beta_2": 0.99,
+        "lr_schedule": {
+          "milestones": [
+            300
+          ],
+          "gamma": 0.1
+        }
+      },
+      "dataset_name": "n6_uniform"
+    },
+    {
+      "run_id": "n6_uniform_L4_s0",
+      "training_config": {
+        "n_qubits": 6,
+        "n_layers": 4,
+        "ansatz": "rx_ry",
+        "reuploading": "varied",
+        "n_epochs": 400,
+        "learning_rate": 0.05,
+        "seed": 6452,
+        "beta_1": 0.9,
+        "beta_2": 0.99,
+        "lr_schedule": {
+          "milestones": [
+            300
+          ],
+          "gamma": 0.1
+        }
+      },
+      "dataset_name": "n6_uniform"
+    },
+    {
+      "run_id": "n6_uniform_L4_s1",
+      "training_config": {
+        "n_qubits": 6,
+        "n_layers": 4,
+        "ansatz": "rx_ry",
+        "reuploading": "varied",
+        "n_epochs": 400,
+        "learning_rate": 0.05,
+        "seed": 9801,
+        "beta_1": 0.9,
+        "beta_2": 0.99,
+        "lr_schedule": {
+          "milestones": [
+            300
+          ],
+          "gamma": 0.1
+        }
+      },
+      "dataset_name": "n6_uniform"
+    },
+    {
+      "run_id": "n6_uniform_L4_s2",
+      "training_config": {
+        "n_qubits": 6,
+        "n_layers": 4,
+        "ansatz": "rx_ry",
+        "reuploading": "varied",
+        "n_epochs": 400,
+        "learning_rate": 0.05,
+        "seed": 7281,
+        "beta_1": 0.9,
+        "beta_2": 0.99,
+        "lr_schedule": {
+          "milestones": [
+            300
+          ],
+          "gamma": 0.1
+        }
+      },
+      "dataset_name": "n6_uniform"
+    },
+    {
+      "run_id": "n6_uniform_L4_s3",
+      "training_config": {
+        "n_qubits": 6,
+        "n_layers": 4,
+        "ansatz": "rx_ry",
+        "reuploading": "varied",
+        "n_epochs": 400,
+        "learning_rate": 0.05,
+        "seed": 2516,
+        "beta_1": 0.9,
+        "beta_2": 0.99,
+        "lr_schedule": {
+          "milestones": [
+            300
+          ],
+          "gamma": 0.1
+        }
+      },
+      "dataset_name": "n6_uniform"
+    },
+    {
+      "run_id": "n6_uniform_L4_s4",
+      "training_config": {
+        "n_qubits": 6,
+        "n_layers": 4,
+        "ansatz": "rx_ry",
+        "reuploading": "varied",
+        "n_epochs": 400,
+        "learning_rate": 0.05,
+        "seed": 5045,
+        "beta_1": 0.9,
+        "beta_2": 0.99,
+        "lr_schedule": {
+          "milestones": [
+            300
+          ],
+          "gamma": 0.1
+        }
+      },
+      "dataset_name": "n6_uniform"
+    },
+    {
+      "run_id": "n6_uniform_L6_s0",
+      "training_config": {
+        "n_qubits": 6,
+        "n_layers": 6,
+        "ansatz": "rx_ry",
+        "reuploading": "varied",
+        "n_epochs": 400,
+        "learning_rate": 0.05,
+        "seed": 30,
+        "beta_1": 0.9,
+        "beta_2": 0.99,
+        "lr_schedule": {
+          "milestones": [
+            300
+          ],
+          "gamma": 0.1
+        }
+      },
+      "dataset_name": "n6_uniform"
+    },
+    {
+      "run_id": "n6_uniform_L6_s1",
+      "training_config": {
+        "n_qubits": 6,
+        "n_layers": 6,
+        "ansatz": "rx_ry",
+        "reuploading": "varied",
+        "n_epochs": 400,
+        "learning_rate": 0.05,
+        "seed": 4588,
+        "beta_1": 0.9,
+        "beta_2": 0.99,
+        "lr_schedule": {
+          "milestones": [
+            300
+          ],
+          "gamma": 0.1
+        }
+      },
+      "dataset_name": "n6_uniform"
+    },
+    {
+      "run_id": "n6_uniform_L6_s2",
+      "training_config": {
+        "n_qubits": 6,
+        "n_layers": 6,
+        "ansatz": "rx_ry",
+        "reuploading": "varied",
+        "n_epochs": 400,
+        "learning_rate": 0.05,
+        "seed": 8356,
+        "beta_1": 0.9,
+        "beta_2": 0.99,
+        "lr_schedule": {
+          "milestones": [
+            300
+          ],
+          "gamma": 0.1
+        }
+      },
+      "dataset_name": "n6_uniform"
+    },
+    {
+      "run_id": "n6_uniform_L6_s3",
+      "training_config": {
+        "n_qubits": 6,
+        "n_layers": 6,
+        "ansatz": "rx_ry",
+        "reuploading": "varied",
+        "n_epochs": 400,
+        "learning_rate": 0.05,
+        "seed": 4980,
+        "beta_1": 0.9,
+        "beta_2": 0.99,
+        "lr_schedule": {
+          "milestones": [
+            300
+          ],
+          "gamma": 0.1
+        }
+      },
+      "dataset_name": "n6_uniform"
+    },
+    {
+      "run_id": "n6_uniform_L6_s4",
+      "training_config": {
+        "n_qubits": 6,
+        "n_layers": 6,
+        "ansatz": "rx_ry",
+        "reuploading": "varied",
+        "n_epochs": 400,
+        "learning_rate": 0.05,
+        "seed": 9846,
+        "beta_1": 0.9,
+        "beta_2": 0.99,
+        "lr_schedule": {
+          "milestones": [
+            300
+          ],
+          "gamma": 0.1
+        }
+      },
+      "dataset_name": "n6_uniform"
+    },
+    {
+      "run_id": "n6_uniform_L8_s0",
+      "training_config": {
+        "n_qubits": 6,
+        "n_layers": 8,
+        "ansatz": "rx_ry",
+        "reuploading": "varied",
+        "n_epochs": 400,
+        "learning_rate": 0.05,
+        "seed": 3084,
+        "beta_1": 0.9,
+        "beta_2": 0.99,
+        "lr_schedule": {
+          "milestones": [
+            300
+          ],
+          "gamma": 0.1
+        }
+      },
+      "dataset_name": "n6_uniform"
+    },
+    {
+      "run_id": "n6_uniform_L8_s1",
+      "training_config": {
+        "n_qubits": 6,
+        "n_layers": 8,
+        "ansatz": "rx_ry",
+        "reuploading": "varied",
+        "n_epochs": 400,
+        "learning_rate": 0.05,
+        "seed": 2182,
+        "beta_1": 0.9,
+        "beta_2": 0.99,
+        "lr_schedule": {
+          "milestones": [
+            300
+          ],
+          "gamma": 0.1
+        }
+      },
+      "dataset_name": "n6_uniform"
+    },
+    {
+      "run_id": "n6_uniform_L8_s2",
+      "training_config": {
+        "n_qubits": 6,
+        "n_layers": 8,
+        "ansatz": "rx_ry",
+        "reuploading": "varied",
+        "n_epochs": 400,
+        "learning_rate": 0.05,
+        "seed": 3198,
+        "beta_1": 0.9,
+        "beta_2": 0.99,
+        "lr_schedule": {
+          "milestones": [
+            300
+          ],
+          "gamma": 0.1
+        }
+      },
+      "dataset_name": "n6_uniform"
+    },
+    {
+      "run_id": "n6_uniform_L8_s3",
+      "training_config": {
+        "n_qubits": 6,
+        "n_layers": 8,
+        "ansatz": "rx_ry",
+        "reuploading": "varied",
+        "n_epochs": 400,
+        "learning_rate": 0.05,
+        "seed": 4022,
+        "beta_1": 0.9,
+        "beta_2": 0.99,
+        "lr_schedule": {
+          "milestones": [
+            300
+          ],
+          "gamma": 0.1
+        }
+      },
+      "dataset_name": "n6_uniform"
+    },
+    {
+      "run_id": "n6_uniform_L8_s4",
+      "training_config": {
+        "n_qubits": 6,
+        "n_layers": 8,
+        "ansatz": "rx_ry",
+        "reuploading": "varied",
+        "n_epochs": 400,
+        "learning_rate": 0.05,
+        "seed": 4645,
+        "beta_1": 0.9,
+        "beta_2": 0.99,
+        "lr_schedule": {
+          "milestones": [
+            300
+          ],
+          "gamma": 0.1
+        }
+      },
+      "dataset_name": "n6_uniform"
+    },
+    {
+      "run_id": "n6_uniform_L12_s0",
+      "training_config": {
+        "n_qubits": 6,
+        "n_layers": 12,
+        "ansatz": "rx_ry",
+        "reuploading": "varied",
+        "n_epochs": 400,
+        "learning_rate": 0.05,
+        "seed": 1570,
+        "beta_1": 0.9,
+        "beta_2": 0.99,
+        "lr_schedule": {
+          "milestones": [
+            300
+          ],
+          "gamma": 0.1
+        }
+      },
+      "dataset_name": "n6_uniform"
+    },
+    {
+      "run_id": "n6_uniform_L12_s1",
+      "training_config": {
+        "n_qubits": 6,
+        "n_layers": 12,
+        "ansatz": "rx_ry",
+        "reuploading": "varied",
+        "n_epochs": 400,
+        "learning_rate": 0.05,
+        "seed": 9497,
+        "beta_1": 0.9,
+        "beta_2": 0.99,
+        "lr_schedule": {
+          "milestones": [
+            300
+          ],
+          "gamma": 0.1
+        }
+      },
+      "dataset_name": "n6_uniform"
+    },
+    {
+      "run_id": "n6_uniform_L12_s2",
+      "training_config": {
+        "n_qubits": 6,
+        "n_layers": 12,
+        "ansatz": "rx_ry",
+        "reuploading": "varied",
+        "n_epochs": 400,
+        "learning_rate": 0.05,
+        "seed": 5763,
+        "beta_1": 0.9,
+        "beta_2": 0.99,
+        "lr_schedule": {
+          "milestones": [
+            300
+          ],
+          "gamma": 0.1
+        }
+      },
+      "dataset_name": "n6_uniform"
+    },
+    {
+      "run_id": "n6_uniform_L12_s3",
+      "training_config": {
+        "n_qubits": 6,
+        "n_layers": 12,
+        "ansatz": "rx_ry",
+        "reuploading": "varied",
+        "n_epochs": 400,
+        "learning_rate": 0.05,
+        "seed": 3636,
+        "beta_1": 0.9,
+        "beta_2": 0.99,
+        "lr_schedule": {
+          "milestones": [
+            300
+          ],
+          "gamma": 0.1
+        }
+      },
+      "dataset_name": "n6_uniform"
+    },
+    {
+      "run_id": "n6_uniform_L12_s4",
+      "training_config": {
+        "n_qubits": 6,
+        "n_layers": 12,
+        "ansatz": "rx_ry",
+        "reuploading": "varied",
+        "n_epochs": 400,
+        "learning_rate": 0.05,
+        "seed": 5117,
+        "beta_1": 0.9,
+        "beta_2": 0.99,
+        "lr_schedule": {
+          "milestones": [
+            300
+          ],
+          "gamma": 0.1
+        }
+      },
+      "dataset_name": "n6_uniform"
+    }
+  ],
+  "test_runs": [
+    {
+      "run_id": "n6_uniform_L1_s0",
+      "train_run_id": "n6_uniform_L1_s0",
+      "dataset_name": "n6_uniform"
+    },
+    {
+      "run_id": "n6_uniform_L1_s1",
+      "train_run_id": "n6_uniform_L1_s1",
+      "dataset_name": "n6_uniform"
+    },
+    {
+      "run_id": "n6_uniform_L1_s2",
+      "train_run_id": "n6_uniform_L1_s2",
+      "dataset_name": "n6_uniform"
+    },
+    {
+      "run_id": "n6_uniform_L1_s3",
+      "train_run_id": "n6_uniform_L1_s3",
+      "dataset_name": "n6_uniform"
+    },
+    {
+      "run_id": "n6_uniform_L1_s4",
+      "train_run_id": "n6_uniform_L1_s4",
+      "dataset_name": "n6_uniform"
+    },
+    {
+      "run_id": "n6_uniform_L2_s0",
+      "train_run_id": "n6_uniform_L2_s0",
+      "dataset_name": "n6_uniform"
+    },
+    {
+      "run_id": "n6_uniform_L2_s1",
+      "train_run_id": "n6_uniform_L2_s1",
+      "dataset_name": "n6_uniform"
+    },
+    {
+      "run_id": "n6_uniform_L2_s2",
+      "train_run_id": "n6_uniform_L2_s2",
+      "dataset_name": "n6_uniform"
+    },
+    {
+      "run_id": "n6_uniform_L2_s3",
+      "train_run_id": "n6_uniform_L2_s3",
+      "dataset_name": "n6_uniform"
+    },
+    {
+      "run_id": "n6_uniform_L2_s4",
+      "train_run_id": "n6_uniform_L2_s4",
+      "dataset_name": "n6_uniform"
+    },
+    {
+      "run_id": "n6_uniform_L3_s0",
+      "train_run_id": "n6_uniform_L3_s0",
+      "dataset_name": "n6_uniform"
+    },
+    {
+      "run_id": "n6_uniform_L3_s1",
+      "train_run_id": "n6_uniform_L3_s1",
+      "dataset_name": "n6_uniform"
+    },
+    {
+      "run_id": "n6_uniform_L3_s2",
+      "train_run_id": "n6_uniform_L3_s2",
+      "dataset_name": "n6_uniform"
+    },
+    {
+      "run_id": "n6_uniform_L3_s3",
+      "train_run_id": "n6_uniform_L3_s3",
+      "dataset_name": "n6_uniform"
+    },
+    {
+      "run_id": "n6_uniform_L3_s4",
+      "train_run_id": "n6_uniform_L3_s4",
+      "dataset_name": "n6_uniform"
+    },
+    {
+      "run_id": "n6_uniform_L4_s0",
+      "train_run_id": "n6_uniform_L4_s0",
+      "dataset_name": "n6_uniform"
+    },
+    {
+      "run_id": "n6_uniform_L4_s1",
+      "train_run_id": "n6_uniform_L4_s1",
+      "dataset_name": "n6_uniform"
+    },
+    {
+      "run_id": "n6_uniform_L4_s2",
+      "train_run_id": "n6_uniform_L4_s2",
+      "dataset_name": "n6_uniform"
+    },
+    {
+      "run_id": "n6_uniform_L4_s3",
+      "train_run_id": "n6_uniform_L4_s3",
+      "dataset_name": "n6_uniform"
+    },
+    {
+      "run_id": "n6_uniform_L4_s4",
+      "train_run_id": "n6_uniform_L4_s4",
+      "dataset_name": "n6_uniform"
+    },
+    {
+      "run_id": "n6_uniform_L6_s0",
+      "train_run_id": "n6_uniform_L6_s0",
+      "dataset_name": "n6_uniform"
+    },
+    {
+      "run_id": "n6_uniform_L6_s1",
+      "train_run_id": "n6_uniform_L6_s1",
+      "dataset_name": "n6_uniform"
+    },
+    {
+      "run_id": "n6_uniform_L6_s2",
+      "train_run_id": "n6_uniform_L6_s2",
+      "dataset_name": "n6_uniform"
+    },
+    {
+      "run_id": "n6_uniform_L6_s3",
+      "train_run_id": "n6_uniform_L6_s3",
+      "dataset_name": "n6_uniform"
+    },
+    {
+      "run_id": "n6_uniform_L6_s4",
+      "train_run_id": "n6_uniform_L6_s4",
+      "dataset_name": "n6_uniform"
+    },
+    {
+      "run_id": "n6_uniform_L8_s0",
+      "train_run_id": "n6_uniform_L8_s0",
+      "dataset_name": "n6_uniform"
+    },
+    {
+      "run_id": "n6_uniform_L8_s1",
+      "train_run_id": "n6_uniform_L8_s1",
+      "dataset_name": "n6_uniform"
+    },
+    {
+      "run_id": "n6_uniform_L8_s2",
+      "train_run_id": "n6_uniform_L8_s2",
+      "dataset_name": "n6_uniform"
+    },
+    {
+      "run_id": "n6_uniform_L8_s3",
+      "train_run_id": "n6_uniform_L8_s3",
+      "dataset_name": "n6_uniform"
+    },
+    {
+      "run_id": "n6_uniform_L8_s4",
+      "train_run_id": "n6_uniform_L8_s4",
+      "dataset_name": "n6_uniform"
+    },
+    {
+      "run_id": "n6_uniform_L12_s0",
+      "train_run_id": "n6_uniform_L12_s0",
+      "dataset_name": "n6_uniform"
+    },
+    {
+      "run_id": "n6_uniform_L12_s1",
+      "train_run_id": "n6_uniform_L12_s1",
+      "dataset_name": "n6_uniform"
+    },
+    {
+      "run_id": "n6_uniform_L12_s2",
+      "train_run_id": "n6_uniform_L12_s2",
+      "dataset_name": "n6_uniform"
+    },
+    {
+      "run_id": "n6_uniform_L12_s3",
+      "train_run_id": "n6_uniform_L12_s3",
+      "dataset_name": "n6_uniform"
+    },
+    {
+      "run_id": "n6_uniform_L12_s4",
+      "train_run_id": "n6_uniform_L12_s4",
+      "dataset_name": "n6_uniform"
+    },
+    {
+      "run_id": "n6_hard_test_L1_s0",
+      "train_run_id": "n6_uniform_L1_s0",
+      "dataset_name": "n6_hard_test"
+    },
+    {
+      "run_id": "n6_hard_test_L1_s1",
+      "train_run_id": "n6_uniform_L1_s1",
+      "dataset_name": "n6_hard_test"
+    },
+    {
+      "run_id": "n6_hard_test_L1_s2",
+      "train_run_id": "n6_uniform_L1_s2",
+      "dataset_name": "n6_hard_test"
+    },
+    {
+      "run_id": "n6_hard_test_L1_s3",
+      "train_run_id": "n6_uniform_L1_s3",
+      "dataset_name": "n6_hard_test"
+    },
+    {
+      "run_id": "n6_hard_test_L1_s4",
+      "train_run_id": "n6_uniform_L1_s4",
+      "dataset_name": "n6_hard_test"
+    },
+    {
+      "run_id": "n6_hard_test_L2_s0",
+      "train_run_id": "n6_uniform_L2_s0",
+      "dataset_name": "n6_hard_test"
+    },
+    {
+      "run_id": "n6_hard_test_L2_s1",
+      "train_run_id": "n6_uniform_L2_s1",
+      "dataset_name": "n6_hard_test"
+    },
+    {
+      "run_id": "n6_hard_test_L2_s2",
+      "train_run_id": "n6_uniform_L2_s2",
+      "dataset_name": "n6_hard_test"
+    },
+    {
+      "run_id": "n6_hard_test_L2_s3",
+      "train_run_id": "n6_uniform_L2_s3",
+      "dataset_name": "n6_hard_test"
+    },
+    {
+      "run_id": "n6_hard_test_L2_s4",
+      "train_run_id": "n6_uniform_L2_s4",
+      "dataset_name": "n6_hard_test"
+    },
+    {
+      "run_id": "n6_hard_test_L3_s0",
+      "train_run_id": "n6_uniform_L3_s0",
+      "dataset_name": "n6_hard_test"
+    },
+    {
+      "run_id": "n6_hard_test_L3_s1",
+      "train_run_id": "n6_uniform_L3_s1",
+      "dataset_name": "n6_hard_test"
+    },
+    {
+      "run_id": "n6_hard_test_L3_s2",
+      "train_run_id": "n6_uniform_L3_s2",
+      "dataset_name": "n6_hard_test"
+    },
+    {
+      "run_id": "n6_hard_test_L3_s3",
+      "train_run_id": "n6_uniform_L3_s3",
+      "dataset_name": "n6_hard_test"
+    },
+    {
+      "run_id": "n6_hard_test_L3_s4",
+      "train_run_id": "n6_uniform_L3_s4",
+      "dataset_name": "n6_hard_test"
+    },
+    {
+      "run_id": "n6_hard_test_L4_s0",
+      "train_run_id": "n6_uniform_L4_s0",
+      "dataset_name": "n6_hard_test"
+    },
+    {
+      "run_id": "n6_hard_test_L4_s1",
+      "train_run_id": "n6_uniform_L4_s1",
+      "dataset_name": "n6_hard_test"
+    },
+    {
+      "run_id": "n6_hard_test_L4_s2",
+      "train_run_id": "n6_uniform_L4_s2",
+      "dataset_name": "n6_hard_test"
+    },
+    {
+      "run_id": "n6_hard_test_L4_s3",
+      "train_run_id": "n6_uniform_L4_s3",
+      "dataset_name": "n6_hard_test"
+    },
+    {
+      "run_id": "n6_hard_test_L4_s4",
+      "train_run_id": "n6_uniform_L4_s4",
+      "dataset_name": "n6_hard_test"
+    },
+    {
+      "run_id": "n6_hard_test_L6_s0",
+      "train_run_id": "n6_uniform_L6_s0",
+      "dataset_name": "n6_hard_test"
+    },
+    {
+      "run_id": "n6_hard_test_L6_s1",
+      "train_run_id": "n6_uniform_L6_s1",
+      "dataset_name": "n6_hard_test"
+    },
+    {
+      "run_id": "n6_hard_test_L6_s2",
+      "train_run_id": "n6_uniform_L6_s2",
+      "dataset_name": "n6_hard_test"
+    },
+    {
+      "run_id": "n6_hard_test_L6_s3",
+      "train_run_id": "n6_uniform_L6_s3",
+      "dataset_name": "n6_hard_test"
+    },
+    {
+      "run_id": "n6_hard_test_L6_s4",
+      "train_run_id": "n6_uniform_L6_s4",
+      "dataset_name": "n6_hard_test"
+    },
+    {
+      "run_id": "n6_hard_test_L8_s0",
+      "train_run_id": "n6_uniform_L8_s0",
+      "dataset_name": "n6_hard_test"
+    },
+    {
+      "run_id": "n6_hard_test_L8_s1",
+      "train_run_id": "n6_uniform_L8_s1",
+      "dataset_name": "n6_hard_test"
+    },
+    {
+      "run_id": "n6_hard_test_L8_s2",
+      "train_run_id": "n6_uniform_L8_s2",
+      "dataset_name": "n6_hard_test"
+    },
+    {
+      "run_id": "n6_hard_test_L8_s3",
+      "train_run_id": "n6_uniform_L8_s3",
+      "dataset_name": "n6_hard_test"
+    },
+    {
+      "run_id": "n6_hard_test_L8_s4",
+      "train_run_id": "n6_uniform_L8_s4",
+      "dataset_name": "n6_hard_test"
+    },
+    {
+      "run_id": "n6_hard_test_L12_s0",
+      "train_run_id": "n6_uniform_L12_s0",
+      "dataset_name": "n6_hard_test"
+    },
+    {
+      "run_id": "n6_hard_test_L12_s1",
+      "train_run_id": "n6_uniform_L12_s1",
+      "dataset_name": "n6_hard_test"
+    },
+    {
+      "run_id": "n6_hard_test_L12_s2",
+      "train_run_id": "n6_uniform_L12_s2",
+      "dataset_name": "n6_hard_test"
+    },
+    {
+      "run_id": "n6_hard_test_L12_s3",
+      "train_run_id": "n6_uniform_L12_s3",
+      "dataset_name": "n6_hard_test"
+    },
+    {
+      "run_id": "n6_hard_test_L12_s4",
+      "train_run_id": "n6_uniform_L12_s4",
+      "dataset_name": "n6_hard_test"
+    }
+  ]
+}

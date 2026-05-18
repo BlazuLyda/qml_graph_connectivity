@@ -1,0 +1,15 @@
+{
+  "run_id": "L3_s2222",
+  "experiment_id": "n4_complete_l3_20260512_233831",
+  "timestamp": "2026-05-12T23:39:04",
+  "duration_seconds": 0.20134731700090924,
+  "config": {
+    "run_id": "L3_s2222",
+    "train_run_id": "L3_s2222",
+    "dataset_name": "n4_complete"
+  },
+  "n_correct": 38,
+  "n_total": 64,
+  "accuracy": 0.59375,
+  "error": null
+}

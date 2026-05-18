@@ -1,0 +1,15 @@
+{
+  "run_id": "L12_three_axis_varied_s0_uniform",
+  "experiment_id": "rq4_ansatz_n6_20260516_021708",
+  "timestamp": "2026-05-17T15:16:12",
+  "duration_seconds": 145.85274281099555,
+  "config": {
+    "run_id": "L12_three_axis_varied_s0_uniform",
+    "train_run_id": "L12_three_axis_varied_s0",
+    "dataset_name": "n6_uniform"
+  },
+  "n_correct": 944,
+  "n_total": 1000,
+  "accuracy": 0.944,
+  "error": null
+}

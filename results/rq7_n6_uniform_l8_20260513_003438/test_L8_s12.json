@@ -1,0 +1,15 @@
+{
+  "run_id": "L8_s12",
+  "experiment_id": "rq7_n6_uniform_l8_20260513_003438",
+  "timestamp": "2026-05-13T03:02:01",
+  "duration_seconds": 70.16667185400001,
+  "config": {
+    "run_id": "L8_s12",
+    "train_run_id": "L8_s12",
+    "dataset_name": "n6_uniform"
+  },
+  "n_correct": 966,
+  "n_total": 1000,
+  "accuracy": 0.966,
+  "error": null
+}

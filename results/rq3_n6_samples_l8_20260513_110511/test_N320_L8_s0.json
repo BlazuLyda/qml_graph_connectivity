@@ -1,0 +1,15 @@
+{
+  "run_id": "N320_L8_s0",
+  "experiment_id": "rq3_n6_samples_l8_20260513_110511",
+  "timestamp": "2026-05-13T13:34:00",
+  "duration_seconds": 70.11453098300262,
+  "config": {
+    "run_id": "N320_L8_s0",
+    "train_run_id": "N320_L8_s0",
+    "dataset_name": "n6_samples_320"
+  },
+  "n_correct": 984,
+  "n_total": 1000,
+  "accuracy": 0.984,
+  "error": null
+}

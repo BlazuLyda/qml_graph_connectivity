@@ -1,0 +1,15 @@
+{
+  "run_id": "test",
+  "experiment_id": "n4_complete_l1_20260512_234322",
+  "timestamp": "2026-05-12T23:45:36",
+  "duration_seconds": 0.19860277099360246,
+  "config": {
+    "run_id": "test",
+    "train_run_id": "train",
+    "dataset_name": "n4_complete"
+  },
+  "n_correct": 60,
+  "n_total": 64,
+  "accuracy": 0.9375,
+  "error": null
+}

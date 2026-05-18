@@ -1,0 +1,15 @@
+{
+  "run_id": "n6_hard_test_L8_s0",
+  "experiment_id": "rq1_n6_deep_20260515_024705",
+  "timestamp": "2026-05-16T00:45:33",
+  "duration_seconds": 34.698298595998494,
+  "config": {
+    "run_id": "n6_hard_test_L8_s0",
+    "train_run_id": "n6_uniform_L8_s0",
+    "dataset_name": "n6_hard_test"
+  },
+  "n_correct": 352,
+  "n_total": 400,
+  "accuracy": 0.88,
+  "error": null
+}

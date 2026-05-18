@@ -1,0 +1,12 @@
+{
+  "experiment_id": "n4_dense_variance_l3_20260512_213345",
+  "experiment_name": "n4_dense_variance_l3",
+  "scheduled_time": "2026-05-12T21:33:45",
+  "duration_seconds": 216.7751191770003,
+  "n_train_runs": 20,
+  "n_test_runs": 20,
+  "n_train_errors": 0,
+  "n_test_errors": 0,
+  "failed_train_run_ids": [],
+  "failed_test_run_ids": []
+}

@@ -1,0 +1,15 @@
+{
+  "run_id": "L12_two_axis_varied_s0_hard",
+  "experiment_id": "rq4_ansatz_n6_20260516_021708",
+  "timestamp": "2026-05-17T15:14:02",
+  "duration_seconds": 49.065723372012144,
+  "config": {
+    "run_id": "L12_two_axis_varied_s0_hard",
+    "train_run_id": "L12_two_axis_varied_s0",
+    "dataset_name": "n6_hard_test"
+  },
+  "n_correct": 387,
+  "n_total": 400,
+  "accuracy": 0.9675,
+  "error": null
+}

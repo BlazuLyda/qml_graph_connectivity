@@ -1,0 +1,12 @@
+{
+  "experiment_id": "n6_sparse_variance_l8_20260512_132225",
+  "experiment_name": "n6_sparse_variance_l8",
+  "scheduled_time": "2026-05-12T13:22:25",
+  "duration_seconds": 911.6383051629991,
+  "n_train_runs": 10,
+  "n_test_runs": 10,
+  "n_train_errors": 0,
+  "n_test_errors": 0,
+  "failed_train_run_ids": [],
+  "failed_test_run_ids": []
+}

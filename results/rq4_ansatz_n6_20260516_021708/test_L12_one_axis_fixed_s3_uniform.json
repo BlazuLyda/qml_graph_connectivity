@@ -1,0 +1,15 @@
+{
+  "run_id": "L12_one_axis_fixed_s3_uniform",
+  "experiment_id": "rq4_ansatz_n6_20260516_021708",
+  "timestamp": "2026-05-17T15:11:57",
+  "duration_seconds": 87.682986521977,
+  "config": {
+    "run_id": "L12_one_axis_fixed_s3_uniform",
+    "train_run_id": "L12_one_axis_fixed_s3",
+    "dataset_name": "n6_uniform"
+  },
+  "n_correct": 484,
+  "n_total": 1000,
+  "accuracy": 0.484,
+  "error": null
+}

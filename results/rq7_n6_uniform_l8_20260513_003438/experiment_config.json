@@ -1,0 +1,308 @@
+{
+  "name": "rq7_n6_uniform_l8",
+  "description": "RQ7: n6_uniform, TWO_AXIS VARIED, L=8, 200 epochs \u2014 15 seeds for convergence/variance check",
+  "train_runs": [
+    {
+      "run_id": "L8_s0",
+      "training_config": {
+        "n_qubits": 6,
+        "n_layers": 8,
+        "ansatz": "rx_ry",
+        "reuploading": "varied",
+        "n_epochs": 200,
+        "learning_rate": 0.05,
+        "seed": 0,
+        "beta_1": 0.9,
+        "beta_2": 0.99
+      },
+      "dataset_name": "n6_uniform"
+    },
+    {
+      "run_id": "L8_s1",
+      "training_config": {
+        "n_qubits": 6,
+        "n_layers": 8,
+        "ansatz": "rx_ry",
+        "reuploading": "varied",
+        "n_epochs": 200,
+        "learning_rate": 0.05,
+        "seed": 1,
+        "beta_1": 0.9,
+        "beta_2": 0.99
+      },
+      "dataset_name": "n6_uniform"
+    },
+    {
+      "run_id": "L8_s2",
+      "training_config": {
+        "n_qubits": 6,
+        "n_layers": 8,
+        "ansatz": "rx_ry",
+        "reuploading": "varied",
+        "n_epochs": 200,
+        "learning_rate": 0.05,
+        "seed": 2,
+        "beta_1": 0.9,
+        "beta_2": 0.99
+      },
+      "dataset_name": "n6_uniform"
+    },
+    {
+      "run_id": "L8_s3",
+      "training_config": {
+        "n_qubits": 6,
+        "n_layers": 8,
+        "ansatz": "rx_ry",
+        "reuploading": "varied",
+        "n_epochs": 200,
+        "learning_rate": 0.05,
+        "seed": 3,
+        "beta_1": 0.9,
+        "beta_2": 0.99
+      },
+      "dataset_name": "n6_uniform"
+    },
+    {
+      "run_id": "L8_s4",
+      "training_config": {
+        "n_qubits": 6,
+        "n_layers": 8,
+        "ansatz": "rx_ry",
+        "reuploading": "varied",
+        "n_epochs": 200,
+        "learning_rate": 0.05,
+        "seed": 4,
+        "beta_1": 0.9,
+        "beta_2": 0.99
+      },
+      "dataset_name": "n6_uniform"
+    },
+    {
+      "run_id": "L8_s5",
+      "training_config": {
+        "n_qubits": 6,
+        "n_layers": 8,
+        "ansatz": "rx_ry",
+        "reuploading": "varied",
+        "n_epochs": 200,
+        "learning_rate": 0.05,
+        "seed": 5,
+        "beta_1": 0.9,
+        "beta_2": 0.99
+      },
+      "dataset_name": "n6_uniform"
+    },
+    {
+      "run_id": "L8_s6",
+      "training_config": {
+        "n_qubits": 6,
+        "n_layers": 8,
+        "ansatz": "rx_ry",
+        "reuploading": "varied",
+        "n_epochs": 200,
+        "learning_rate": 0.05,
+        "seed": 6,
+        "beta_1": 0.9,
+        "beta_2": 0.99
+      },
+      "dataset_name": "n6_uniform"
+    },
+    {
+      "run_id": "L8_s7",
+      "training_config": {
+        "n_qubits": 6,
+        "n_layers": 8,
+        "ansatz": "rx_ry",
+        "reuploading": "varied",
+        "n_epochs": 200,
+        "learning_rate": 0.05,
+        "seed": 7,
+        "beta_1": 0.9,
+        "beta_2": 0.99
+      },
+      "dataset_name": "n6_uniform"
+    },
+    {
+      "run_id": "L8_s8",
+      "training_config": {
+        "n_qubits": 6,
+        "n_layers": 8,
+        "ansatz": "rx_ry",
+        "reuploading": "varied",
+        "n_epochs": 200,
+        "learning_rate": 0.05,
+        "seed": 8,
+        "beta_1": 0.9,
+        "beta_2": 0.99
+      },
+      "dataset_name": "n6_uniform"
+    },
+    {
+      "run_id": "L8_s9",
+      "training_config": {
+        "n_qubits": 6,
+        "n_layers": 8,
+        "ansatz": "rx_ry",
+        "reuploading": "varied",
+        "n_epochs": 200,
+        "learning_rate": 0.05,
+        "seed": 9,
+        "beta_1": 0.9,
+        "beta_2": 0.99
+      },
+      "dataset_name": "n6_uniform"
+    },
+    {
+      "run_id": "L8_s10",
+      "training_config": {
+        "n_qubits": 6,
+        "n_layers": 8,
+        "ansatz": "rx_ry",
+        "reuploading": "varied",
+        "n_epochs": 200,
+        "learning_rate": 0.05,
+        "seed": 10,
+        "beta_1": 0.9,
+        "beta_2": 0.99
+      },
+      "dataset_name": "n6_uniform"
+    },
+    {
+      "run_id": "L8_s11",
+      "training_config": {
+        "n_qubits": 6,
+        "n_layers": 8,
+        "ansatz": "rx_ry",
+        "reuploading": "varied",
+        "n_epochs": 200,
+        "learning_rate": 0.05,
+        "seed": 11,
+        "beta_1": 0.9,
+        "beta_2": 0.99
+      },
+      "dataset_name": "n6_uniform"
+    },
+    {
+      "run_id": "L8_s12",
+      "training_config": {
+        "n_qubits": 6,
+        "n_layers": 8,
+        "ansatz": "rx_ry",
+        "reuploading": "varied",
+        "n_epochs": 200,
+        "learning_rate": 0.05,
+        "seed": 12,
+        "beta_1": 0.9,
+        "beta_2": 0.99
+      },
+      "dataset_name": "n6_uniform"
+    },
+    {
+      "run_id": "L8_s13",
+      "training_config": {
+        "n_qubits": 6,
+        "n_layers": 8,
+        "ansatz": "rx_ry",
+        "reuploading": "varied",
+        "n_epochs": 200,
+        "learning_rate": 0.05,
+        "seed": 13,
+        "beta_1": 0.9,
+        "beta_2": 0.99
+      },
+      "dataset_name": "n6_uniform"
+    },
+    {
+      "run_id": "L8_s14",
+      "training_config": {
+        "n_qubits": 6,
+        "n_layers": 8,
+        "ansatz": "rx_ry",
+        "reuploading": "varied",
+        "n_epochs": 200,
+        "learning_rate": 0.05,
+        "seed": 14,
+        "beta_1": 0.9,
+        "beta_2": 0.99
+      },
+      "dataset_name": "n6_uniform"
+    }
+  ],
+  "test_runs": [
+    {
+      "run_id": "L8_s0",
+      "train_run_id": "L8_s0",
+      "dataset_name": "n6_uniform"
+    },
+    {
+      "run_id": "L8_s1",
+      "train_run_id": "L8_s1",
+      "dataset_name": "n6_uniform"
+    },
+    {
+      "run_id": "L8_s2",
+      "train_run_id": "L8_s2",
+      "dataset_name": "n6_uniform"
+    },
+    {
+      "run_id": "L8_s3",
+      "train_run_id": "L8_s3",
+      "dataset_name": "n6_uniform"
+    },
+    {
+      "run_id": "L8_s4",
+      "train_run_id": "L8_s4",
+      "dataset_name": "n6_uniform"
+    },
+    {
+      "run_id": "L8_s5",
+      "train_run_id": "L8_s5",
+      "dataset_name": "n6_uniform"
+    },
+    {
+      "run_id": "L8_s6",
+      "train_run_id": "L8_s6",
+      "dataset_name": "n6_uniform"
+    },
+    {
+      "run_id": "L8_s7",
+      "train_run_id": "L8_s7",
+      "dataset_name": "n6_uniform"
+    },
+    {
+      "run_id": "L8_s8",
+      "train_run_id": "L8_s8",
+      "dataset_name": "n6_uniform"
+    },
+    {
+      "run_id": "L8_s9",
+      "train_run_id": "L8_s9",
+      "dataset_name": "n6_uniform"
+    },
+    {
+      "run_id": "L8_s10",
+      "train_run_id": "L8_s10",
+      "dataset_name": "n6_uniform"
+    },
+    {
+      "run_id": "L8_s11",
+      "train_run_id": "L8_s11",
+      "dataset_name": "n6_uniform"
+    },
+    {
+      "run_id": "L8_s12",
+      "train_run_id": "L8_s12",
+      "dataset_name": "n6_uniform"
+    },
+    {
+      "run_id": "L8_s13",
+      "train_run_id": "L8_s13",
+      "dataset_name": "n6_uniform"
+    },
+    {
+      "run_id": "L8_s14",
+      "train_run_id": "L8_s14",
+      "dataset_name": "n6_uniform"
+    }
+  ]
+}

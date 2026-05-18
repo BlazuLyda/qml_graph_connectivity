@@ -1,0 +1,12 @@
+{
+  "experiment_id": "rq1_n6_deep_20260515_024705",
+  "experiment_name": "rq1_n6_deep",
+  "scheduled_time": "2026-05-15T02:47:05",
+  "duration_seconds": 29931.206772878,
+  "n_train_runs": 35,
+  "n_test_runs": 35,
+  "n_train_errors": 0,
+  "n_test_errors": 0,
+  "failed_train_run_ids": [],
+  "failed_test_run_ids": []
+}

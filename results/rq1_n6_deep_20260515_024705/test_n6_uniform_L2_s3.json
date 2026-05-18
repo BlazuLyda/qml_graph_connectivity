@@ -1,0 +1,15 @@
+{
+  "run_id": "n6_uniform_L2_s3",
+  "experiment_id": "rq1_n6_deep_20260515_024705",
+  "timestamp": "2026-05-15T11:04:02",
+  "duration_seconds": 13.907615553998767,
+  "config": {
+    "run_id": "n6_uniform_L2_s3",
+    "train_run_id": "n6_uniform_L2_s3",
+    "dataset_name": "n6_uniform"
+  },
+  "n_correct": 926,
+  "n_total": 1000,
+  "accuracy": 0.926,
+  "error": null
+}

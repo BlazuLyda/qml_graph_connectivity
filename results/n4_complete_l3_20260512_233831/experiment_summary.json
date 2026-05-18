@@ -1,0 +1,12 @@
+{
+  "experiment_id": "n4_complete_l3_20260512_233831",
+  "experiment_name": "n4_complete_l3",
+  "scheduled_time": "2026-05-12T23:38:31",
+  "duration_seconds": 33.77455608300079,
+  "n_train_runs": 1,
+  "n_test_runs": 1,
+  "n_train_errors": 0,
+  "n_test_errors": 0,
+  "failed_train_run_ids": [],
+  "failed_test_run_ids": []
+}

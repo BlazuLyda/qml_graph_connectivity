@@ -1,0 +1,15 @@
+{
+  "run_id": "L8_s4",
+  "experiment_id": "n6_sparse_variance_l8_20260512_151430",
+  "timestamp": "2026-05-12T17:03:37",
+  "duration_seconds": 73.90969480200147,
+  "config": {
+    "run_id": "L8_s4",
+    "train_run_id": "L8_s4",
+    "dataset_name": "n6_sparse"
+  },
+  "n_correct": 192,
+  "n_total": 200,
+  "accuracy": 0.96,
+  "error": null
+}

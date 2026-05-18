@@ -1,0 +1,14 @@
+{
+  "experiment_id": "rq4_ansatz_n6_20260516_021708",
+  "experiment_name": "rq4_ansatz_n6",
+  "scheduled_time": "2026-05-16T02:17:08",
+  "duration_seconds": 133318.337321451,
+  "n_train_runs": 96,
+  "n_test_runs": 192,
+  "n_train_errors": 0,
+  "n_test_errors": 0,
+  "failed_train_run_ids": [],
+  "failed_test_run_ids": [],
+  "n_train_runs_added": 96,
+  "n_test_runs_added": 192
+}

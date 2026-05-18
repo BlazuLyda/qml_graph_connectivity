@@ -1,0 +1,15 @@
+{
+  "run_id": "n8_uniform_L8_s0",
+  "experiment_id": "rq1_depth_sweep_20260513_030311",
+  "timestamp": "2026-05-13T11:02:50",
+  "duration_seconds": 107.69572817398875,
+  "config": {
+    "run_id": "n8_uniform_L8_s0",
+    "train_run_id": "n8_uniform_L8_s0",
+    "dataset_name": "n8_uniform"
+  },
+  "n_correct": 903,
+  "n_total": 1000,
+  "accuracy": 0.903,
+  "error": null
+}

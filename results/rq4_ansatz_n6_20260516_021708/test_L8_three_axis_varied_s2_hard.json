@@ -1,0 +1,15 @@
+{
+  "run_id": "L8_three_axis_varied_s2_hard",
+  "experiment_id": "rq4_ansatz_n6_20260516_021708",
+  "timestamp": "2026-05-17T15:10:53",
+  "duration_seconds": 44.641068384982646,
+  "config": {
+    "run_id": "L8_three_axis_varied_s2_hard",
+    "train_run_id": "L8_three_axis_varied_s2",
+    "dataset_name": "n6_hard_test"
+  },
+  "n_correct": 364,
+  "n_total": 400,
+  "accuracy": 0.91,
+  "error": null
+}
