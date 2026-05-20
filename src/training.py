@@ -1,12 +1,21 @@
+from __future__ import annotations
+
 from dataclasses import dataclass
 from enum import Enum
 from sched import scheduler
+from typing import TYPE_CHECKING
 import torch
 import numpy as np
 from tqdm.auto import tqdm
 
 from circuit import AnsatzType, CircuitSpec, ConnectivityCircuit, ReuploadingType
 from data_types import Dataset
+
+if TYPE_CHECKING:
+    # Forward ref only — avoids a runtime cycle classical -> training -> classical.
+    # Lets TrainingResult.config carry either backend's config without classical.py
+    # importing training.TrainingResult and training.py importing classical at runtime.
+    from classical import ClassicalTrainingConfig
 
 
 @dataclass(frozen=True)
@@ -45,11 +54,15 @@ class TrainingConfig:
 
 @dataclass(frozen=True)
 class TrainingResult:
-    config: TrainingConfig
+    config: TrainingConfig | ClassicalTrainingConfig
     final_params: dict[str, np.ndarray]
-    loss_history: np.ndarray              # shape (n_epochs,)
-    train_accuracy_history: np.ndarray    # shape (n_epochs,)
-    test_accuracy_history: np.ndarray     # shape (n_epochs,) or zeros if no test set
+    # For quantum training the history arrays have shape (n_epochs,). The
+    # classical closed-form fit produces a single scalar per metric, so its
+    # arrays have shape (1,). Downstream code that needs per-epoch curves
+    # should branch on len(loss_history) rather than assume one shape.
+    loss_history: np.ndarray
+    train_accuracy_history: np.ndarray
+    test_accuracy_history: np.ndarray  # zeros if no test set was passed
 
 
 def _accuracy(circuit: ConnectivityCircuit, params: dict[str, torch.Tensor], graphs: list) -> float:

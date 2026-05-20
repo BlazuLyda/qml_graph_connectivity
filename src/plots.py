@@ -20,6 +20,7 @@ import pandas as pd
 
 from data_types import Dataset, Graph
 from exp_utils import ExperimentSummary, TestRunResult, TrainingRunResult
+from training import TrainingConfig
 
 
 # ---------------------------------------------------------------------------
@@ -90,6 +91,7 @@ def plot_predictions(
     if ax is None:
         fig, ax = plt.subplots(figsize=(7, 4))
 
+    assert isinstance(train_result.config.training_config, TrainingConfig)
     circuit = ConnectivityCircuit(
         train_result.config.training_config.into_circuit_spec()
     )
@@ -217,6 +219,7 @@ def plot_variance(
 
     dataset_name = train_results[0].config.dataset_name
     cfg = train_results[0].config.training_config
+    assert isinstance(cfg, TrainingConfig)
     fig.suptitle(
         f"{dataset_name}, L={cfg.n_layers}, {cfg.n_epochs} epochs — variance across {n_seeds} seeds",
         fontsize=12,
@@ -253,6 +256,7 @@ def find_outlier_predictions(
     from circuit import ConnectivityCircuit
     import torch
 
+    assert isinstance(train_result.config.training_config, TrainingConfig)
     circuit = ConnectivityCircuit(
         train_result.config.training_config.into_circuit_spec()
     )

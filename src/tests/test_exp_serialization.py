@@ -12,6 +12,7 @@ Run from project root:
 import json
 import sys
 import unittest
+from dataclasses import asdict
 from pathlib import Path
 
 import numpy as np
@@ -20,6 +21,7 @@ sys.path.insert(0, str(Path(__file__).parent.parent))
 
 from data_types import AnsatzType, ReuploadingType
 from training import TrainingConfig
+from classical import ClassicalTrainingConfig
 from exp_utils import (
     ExperimentConfig,
     ExperimentSummary,
@@ -27,6 +29,8 @@ from exp_utils import (
     TestRunResult,
     TrainingRunConfig,
     TrainingRunResult,
+    _config_to_dict,
+    _dict_to_config,
 )
 
 
@@ -283,6 +287,131 @@ class TestExperimentSummaryRoundTrip(unittest.TestCase):
         restored = ExperimentSummary.from_dict(_json_cycle(original.to_dict()))
         self.assertEqual(restored.failed_train_run_ids, [])
         self.assertEqual(restored.n_train_errors, 0)
+
+
+# ---------------------------------------------------------------------------
+# Classical backend: config + run config + run result + legacy compatibility
+# ---------------------------------------------------------------------------
+
+
+def _classical_training_config() -> ClassicalTrainingConfig:
+    return ClassicalTrainingConfig(n_nodes=4, degree=6, seed=42, ridge=0.1)
+
+
+def _classical_training_run_config() -> TrainingRunConfig:
+    return TrainingRunConfig(
+        run_id="poly_k6_s42",
+        training_config=_classical_training_config(),
+        dataset_name="n4_complete",
+    )
+
+
+def _classical_training_run_result() -> TrainingRunResult:
+    return TrainingRunResult(
+        run_id="poly_k6_s42",
+        experiment_id="rq3_20260520_100000",
+        timestamp="2026-05-20T10:00:00",
+        duration_seconds=0.4,
+        config=_classical_training_run_config(),
+        final_params={"w": np.linspace(-1.0, 1.0, 64)},
+        loss_history=np.array([1.2e-26]),
+        train_accuracy_history=np.array([1.0]),
+        error=None,
+    )
+
+
+class TestClassicalConfigSerialization(unittest.TestCase):
+    def test_backend_field_present_on_classical_dict(self):
+        d = _config_to_dict(_classical_training_config())
+        self.assertEqual(d["_backend"], "classical")
+        # Field names match dataclass fields plus the discriminator.
+        self.assertEqual(
+            set(d.keys()), {"_backend", "n_nodes", "degree", "seed", "ridge"}
+        )
+
+    def test_backend_field_present_on_quantum_dict(self):
+        d = _config_to_dict(_training_config())
+        self.assertEqual(d["_backend"], "quantum")
+
+    def test_classical_config_round_trip(self):
+        original = _classical_training_config()
+        restored = _dict_to_config(_json_cycle(_config_to_dict(original)))
+        self.assertIsInstance(restored, ClassicalTrainingConfig)
+        self.assertEqual(original, restored)
+
+    def test_quantum_config_round_trip_via_dispatcher(self):
+        # _dict_to_config must still route quantum dicts back to TrainingConfig.
+        original = _training_config()
+        restored = _dict_to_config(_json_cycle(_config_to_dict(original)))
+        self.assertIsInstance(restored, TrainingConfig)
+        self.assertEqual(original, restored)
+
+    def test_legacy_quantum_dict_without_backend_field_still_loads(self):
+        """Existing results/*.json files have no _backend field. They must
+        continue to load as quantum TrainingConfig."""
+        # Build the dict that older versions of _config_to_dict would emit.
+        legacy = asdict(_training_config())
+        legacy["ansatz"] = _training_config().ansatz.value
+        legacy["reuploading"] = _training_config().reuploading.value
+        self.assertNotIn("_backend", legacy)
+        restored = _dict_to_config(_json_cycle(legacy))
+        self.assertIsInstance(restored, TrainingConfig)
+        self.assertEqual(restored, _training_config())
+
+    def test_unknown_backend_tag_raises(self):
+        d = _config_to_dict(_classical_training_config())
+        d["_backend"] = "tensor_network"  # not a real backend
+        with self.assertRaises(AssertionError):
+            _dict_to_config(d)
+
+
+class TestClassicalTrainingRunConfigRoundTrip(unittest.TestCase):
+    def test_round_trip(self):
+        original = _classical_training_run_config()
+        restored = TrainingRunConfig.from_dict(_json_cycle(original.to_dict()))
+        self.assertEqual(original, restored)
+        self.assertIsInstance(restored.training_config, ClassicalTrainingConfig)
+
+
+class TestClassicalTrainingRunResultRoundTrip(unittest.TestCase):
+    def test_round_trip(self):
+        original = _classical_training_run_result()
+        restored = TrainingRunResult.from_dict(_json_cycle(original.to_dict()))
+        self.assertEqual(original.run_id, restored.run_id)
+        self.assertEqual(original.config, restored.config)
+        self.assertIsInstance(restored.config.training_config, ClassicalTrainingConfig)
+        np.testing.assert_array_almost_equal(
+            original.final_params["w"], restored.final_params["w"]
+        )
+        np.testing.assert_array_almost_equal(
+            original.loss_history, restored.loss_history
+        )
+        self.assertIsNone(restored.error)
+
+
+class TestMixedExperimentConfigRoundTrip(unittest.TestCase):
+    """A single ExperimentConfig can hold both quantum and classical
+    TrainingRunConfigs; round-trip must preserve types per-run."""
+
+    def test_mixed_round_trip(self):
+        original = ExperimentConfig(
+            name="rq3",
+            description="quantum and classical in one experiment",
+            train_runs=[
+                TrainingRunConfig("q_L3", _training_config(), "n4_complete"),
+                TrainingRunConfig("c_k6", _classical_training_config(), "n4_complete"),
+            ],
+            test_runs=[
+                TestRunConfig("q_test", "q_L3", "n4_complete"),
+                TestRunConfig("c_test", "c_k6", "n4_complete"),
+            ],
+        )
+        restored = ExperimentConfig.from_dict(_json_cycle(original.to_dict()))
+        self.assertIsInstance(restored.train_runs[0].training_config, TrainingConfig)
+        self.assertIsInstance(
+            restored.train_runs[1].training_config, ClassicalTrainingConfig
+        )
+        self.assertEqual(original.train_runs, restored.train_runs)
 
 
 if __name__ == "__main__":

@@ -21,6 +21,7 @@ sys.path.insert(0, str(Path(__file__).parent.parent))
 
 from data_types import AnsatzType, ReuploadingType, Graph, Dataset
 from training import TrainingConfig, TrainingResult
+from classical import ClassicalTrainingConfig
 from exp_utils import (
     ExperimentConfig,
     ExperimentSummary,
@@ -28,6 +29,8 @@ from exp_utils import (
     TrainingRunConfig,
     run_experiment,
     load_experiment,
+    load_exp_results_as_df,
+    dispatching_train_fn,
 )
 from exp_utils import load_partial_experiment
 
@@ -681,6 +684,161 @@ class TestResumeRun(unittest.TestCase):
                 train_fn=_mock_train_fn, verbose=False, show_progress=False,
                 resume_run="no_config_dir",
             )
+
+
+# ---------------------------------------------------------------------------
+# Mixed-backend smoke test
+#
+# Exercises the full orchestration with one quantum and one classical training
+# run living in the same ExperimentConfig. Uses the production
+# dispatching_train_fn (no mocks) and a real n=3 dataset built inside the
+# test, so this also doubles as an integration check that the real train(),
+# train_classical(), and the test-phase Model factory all interoperate.
+# n=3 is small enough that the quantum training is sub-second per run.
+# ---------------------------------------------------------------------------
+
+def _all_n3_graphs() -> list[Graph]:
+    """All 8 labelled graphs on 3 nodes. Labels follow Graph.create:
+    -1 if connected, +1 otherwise. Connected iff |edges| >= 2.
+    """
+    slots = [(0, 1), (0, 2), (1, 2)]
+    graphs: list[Graph] = []
+    for mask in range(8):
+        edges = tuple(e for i, e in enumerate(slots) if (mask >> i) & 1)
+        graphs.append(Graph.create(n_nodes=3, edges=edges, connected=len(edges) >= 2))
+    return graphs
+
+
+def _write_n3_full_dataset(base: Path, name: str = "n3_full") -> None:
+    """Write the full 8-graph universe as both train and test (the dataset
+    is small enough that the train/test overlap is not a problem for a
+    smoke test of the orchestration layer)."""
+    dataset_dir = base / name
+    dataset_dir.mkdir(parents=True, exist_ok=True)
+    graphs_as_dicts = [
+        {"n_nodes": g.n_nodes, "edges": [list(e) for e in g.edges], "label": g.label}
+        for g in _all_n3_graphs()
+    ]
+    (dataset_dir / "train.json").write_text(json.dumps(graphs_as_dicts))
+    (dataset_dir / "test.json").write_text(json.dumps(graphs_as_dicts))
+    (dataset_dir / "spec.json").write_text(json.dumps({
+        "name": name, "n_nodes": 3, "n_train": 8, "n_test": 8,
+        "generator": "enumerate_all", "generator_params": {}, "seed": 0,
+    }))
+
+
+class TestMixedBackendSmoke(unittest.TestCase):
+    """Smoke test: one quantum + one classical training run, run by the
+    default dispatching_train_fn, verified end to end."""
+
+    def setUp(self):
+        self.tmp = tempfile.mkdtemp()
+        self.datasets_dir = Path(self.tmp) / "datasets"
+        self.results_dir  = Path(self.tmp) / "results"
+        _write_n3_full_dataset(self.datasets_dir)
+
+    def _mixed_config(self) -> ExperimentConfig:
+        # Quantum: tiny circuit, just enough epochs to produce a real curve.
+        quantum_cfg = TrainingConfig(
+            n_qubits=3, n_layers=1,
+            ansatz=AnsatzType.TWO_AXIS,
+            reuploading=ReuploadingType.VARIED,
+            n_epochs=3, learning_rate=0.1, seed=0,
+        )
+        # Classical: full-degree polynomial on 3 nodes -> 2^3 = 8 params,
+        # exact fit on the 8-graph universe.
+        classical_cfg = ClassicalTrainingConfig(
+            n_nodes=3, degree=3, seed=0, ridge=0.0,
+        )
+        return ExperimentConfig(
+            name="mixed_smoke",
+            description="one quantum + one classical run on n=3",
+            train_runs=[
+                TrainingRunConfig("q",  quantum_cfg,   "n3_full"),
+                TrainingRunConfig("c",  classical_cfg, "n3_full"),
+            ],
+            test_runs=[
+                TestRunConfig("tq", "q", "n3_full"),
+                TestRunConfig("tc", "c", "n3_full"),
+            ],
+        )
+
+    def test_mixed_run_completes_without_errors(self):
+        summary = run_experiment(
+            self._mixed_config(), self.datasets_dir, self.results_dir,
+            # Default train_fn is dispatching_train_fn; pass explicitly to make
+            # the intent obvious and to guard against the default being changed
+            # away from the dispatcher.
+            train_fn=dispatching_train_fn,
+            verbose=False, show_progress=False,
+        )
+        self.assertEqual(summary.n_train_errors, 0, msg=summary.failed_train_run_ids)
+        self.assertEqual(summary.n_test_errors,  0, msg=summary.failed_test_run_ids)
+        self.assertEqual(summary.n_train_runs, 2)
+        self.assertEqual(summary.n_test_runs,  2)
+
+    def test_result_files_have_correct_backend_tags_and_shapes(self):
+        summary = run_experiment(
+            self._mixed_config(), self.datasets_dir, self.results_dir,
+            train_fn=dispatching_train_fn, verbose=False, show_progress=False,
+        )
+        exp_dir = self.results_dir / summary.experiment_id
+        # On-disk backend discriminator
+        train_q = json.loads((exp_dir / "train_q.json").read_text())
+        train_c = json.loads((exp_dir / "train_c.json").read_text())
+        self.assertEqual(train_q["config"]["training_config"]["_backend"], "quantum")
+        self.assertEqual(train_c["config"]["training_config"]["_backend"], "classical")
+
+        # Round-trip via load_experiment: types come back narrowed.
+        _, _, train_results, test_results = load_experiment(exp_dir)
+        by_id = {r.run_id: r for r in train_results}
+        self.assertIsInstance(by_id["q"].config.training_config, TrainingConfig)
+        self.assertIsInstance(by_id["c"].config.training_config, ClassicalTrainingConfig)
+
+        # History shape: quantum is per-epoch (n_epochs=3), classical is single solve.
+        self.assertEqual(by_id["q"].loss_history.shape, (3,))
+        self.assertEqual(by_id["c"].loss_history.shape, (1,))
+        self.assertEqual(by_id["q"].train_accuracy_history.shape, (3,))
+        self.assertEqual(by_id["c"].train_accuracy_history.shape, (1,))
+
+        # Final params shape: quantum has theta/gamma/a/b; classical has w.
+        self.assertEqual(set(by_id["q"].final_params.keys()), {"theta", "gamma", "a", "b"})
+        self.assertEqual(set(by_id["c"].final_params.keys()), {"w"})
+
+        # The classical fit at full degree should be exact on the labelled
+        # universe; this also confirms the test phase used the right model.
+        tc = next(t for t in test_results if t.run_id == "tc")
+        self.assertEqual(tc.accuracy, 1.0, msg=f"classical test accuracy: {tc.accuracy}")
+
+    def test_dataframe_loader_unifies_both_backends(self):
+        import pandas as pd
+        summary = run_experiment(
+            self._mixed_config(), self.datasets_dir, self.results_dir,
+            train_fn=dispatching_train_fn, verbose=False, show_progress=False,
+        )
+        df = load_exp_results_as_df(self.results_dir / summary.experiment_id)
+        self.assertEqual(len(df), 2)
+        self.assertSetEqual(set(df["backend"]), {"quantum", "classical"})
+
+        q = df[df["backend"] == "quantum"].iloc[0]
+        c = df[df["backend"] == "classical"].iloc[0]
+        # Shared
+        self.assertEqual(q["n_nodes"], 3)
+        self.assertEqual(c["n_nodes"], 3)
+        # Backend-specific columns populated for one backend, NaN/None for the
+        # other. pandas converts None -> NaN for numeric columns and leaves
+        # None for object columns, so pd.isna covers both.
+        self.assertEqual(q["n_qubits"], 3)
+        self.assertEqual(q["n_layers"], 1)
+        self.assertTrue(pd.isna(q["degree"]))
+        self.assertTrue(pd.isna(q["ridge"]))
+        self.assertEqual(c["degree"], 3)
+        self.assertTrue(pd.isna(c["n_qubits"]))
+        self.assertTrue(pd.isna(c["n_layers"]))
+        self.assertTrue(pd.isna(c["ansatz"]))
+        # Parallel tuples present for test results on both rows
+        self.assertEqual(q["testset_name"], ("n3_full",))
+        self.assertEqual(c["testset_name"], ("n3_full",))
 
 
 if __name__ == "__main__":

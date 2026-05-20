@@ -31,16 +31,45 @@ import pandas as pd
 from data_types import Dataset
 from training import TrainingConfig, TrainingResult, train
 from circuit import AnsatzType, ReuploadingType, ConnectivityCircuit
+from classical import ClassicalTrainingConfig, MultivariatePolynomial, train_classical
 from data import load_dataset_split
 
 
 # ---------------------------------------------------------------------------
-# Type alias
+# Type aliases
 # ---------------------------------------------------------------------------
 
 # Accepts any callable returning TrainingResult, including the optional
 # epoch_callback keyword argument added in training.train.
 TrainFn = Callable[..., TrainingResult]
+
+# Either backend's training config. Discriminated at runtime by isinstance,
+# at serialization time by the "_backend" JSON field added by _config_to_dict.
+AnyTrainingConfig: TypeAlias = TrainingConfig | ClassicalTrainingConfig
+
+
+# ---------------------------------------------------------------------------
+# Self-resolving train function
+#
+# Single callable that dispatches by config type. Used as the default train_fn
+# for run_experiment so the same ExperimentConfig can carry both quantum and
+# classical TrainingRunConfigs without the caller selecting a backend.
+#
+# Module-level (not a closure) so it is picklable by ProcessPoolExecutor, which
+# is the same constraint the orchestration code already places on _execute_*_run.
+# ---------------------------------------------------------------------------
+
+def dispatching_train_fn(
+    config: AnyTrainingConfig,
+    train_data: Dataset,
+    test_data: Dataset | None,
+    show_progress: bool,
+) -> TrainingResult:
+    if isinstance(config, TrainingConfig):
+        return train(config, train_data, test_data, show_progress)
+    if isinstance(config, ClassicalTrainingConfig):
+        return train_classical(config, train_data, test_data, show_progress)
+    raise AssertionError(f"unsupported training config type: {type(config).__name__}")
 
 
 # ---------------------------------------------------------------------------
@@ -50,7 +79,7 @@ TrainFn = Callable[..., TrainingResult]
 @dataclass(frozen=True)
 class TrainingRunConfig:
     run_id: str               # unique within the experiment; referenced by TestRunConfig
-    training_config: TrainingConfig
+    training_config: AnyTrainingConfig  # quantum or classical; dispatched by isinstance
     dataset_name: str         # key under datasets/ directory (e.g. "n4_dense")
 
     def to_dict(self) -> dict:
@@ -248,23 +277,44 @@ def write_json(obj: DictSerializable, path: Path | str) -> None:
 
 
 # ---------------------------------------------------------------------------
-# Internal: TrainingConfig serialization
-# TrainingConfig lives in training.py (unchanged), so its serialization
-# helpers live here as private module-level functions.
+# Internal: AnyTrainingConfig serialization
+#
+# The serialized dict carries a "_backend" discriminator so future readers can
+# pick the right deserialization branch without inspecting field names. Legacy
+# JSON written before this discriminator existed lacks the field; the reader
+# defaults to "quantum" so the entire results/ tree continues to load.
 # ---------------------------------------------------------------------------
 
-def _config_to_dict(config: TrainingConfig) -> dict:
-    d = asdict(config)
-    d["ansatz"] = config.ansatz.value
-    d["reuploading"] = config.reuploading.value
-    return d
+_BACKEND_QUANTUM = "quantum"
+_BACKEND_CLASSICAL = "classical"
 
 
-def _dict_to_config(d: dict) -> TrainingConfig:
-    d = dict(d)
-    d["ansatz"] = AnsatzType(d["ansatz"])
-    d["reuploading"] = ReuploadingType(d["reuploading"])
-    return TrainingConfig(**d)
+def _config_to_dict(config: AnyTrainingConfig) -> dict:
+    if isinstance(config, TrainingConfig):
+        d = asdict(config)
+        d["ansatz"] = config.ansatz.value
+        d["reuploading"] = config.reuploading.value
+        d["_backend"] = _BACKEND_QUANTUM
+        return d
+    if isinstance(config, ClassicalTrainingConfig):
+        d = asdict(config)
+        d["_backend"] = _BACKEND_CLASSICAL
+        return d
+    raise AssertionError(f"unsupported training config type: {type(config).__name__}")
+
+
+def _dict_to_config(d: dict) -> AnyTrainingConfig:
+    # Default to quantum to preserve the readability of legacy JSON files that
+    # predate the discriminator (no _backend field at all).
+    backend = d.get("_backend", _BACKEND_QUANTUM)
+    d = {k: v for k, v in d.items() if k != "_backend"}
+    if backend == _BACKEND_QUANTUM:
+        d["ansatz"] = AnsatzType(d["ansatz"])
+        d["reuploading"] = ReuploadingType(d["reuploading"])
+        return TrainingConfig(**d)
+    if backend == _BACKEND_CLASSICAL:
+        return ClassicalTrainingConfig(**d)
+    raise AssertionError(f"unsupported _backend tag: {backend!r}")
 
 
 def _make_experiment_id(name: str) -> str:
@@ -328,6 +378,36 @@ def _execute_training_run(
         )
 
 
+def _make_model(config: AnyTrainingConfig) -> ConnectivityCircuit | MultivariatePolynomial:
+    """Build the runtime model that owns the predict_label contract for a
+    given training config. The returned objects share an implicit Model
+    protocol: both expose predict_label(params, edges) -> int. The test
+    phase relies on that single method; nothing else needs to be unified.
+    """
+    if isinstance(config, TrainingConfig):
+        return ConnectivityCircuit(spec=config.into_circuit_spec())
+    if isinstance(config, ClassicalTrainingConfig):
+        return MultivariatePolynomial(spec=config.into_polynomial_spec())
+    raise AssertionError(f"unsupported training config type: {type(config).__name__}")
+
+
+def _params_to_runtime(
+    config: AnyTrainingConfig,
+    params: dict[str, np.ndarray],
+) -> dict:
+    """Convert on-disk numpy params into the dtype the model expects.
+
+    Quantum models need torch tensors (the QNode interface is torch); the
+    classical model is pure numpy. predict_label runs under no_grad in the
+    quantum case, so the tensors don't need requires_grad.
+    """
+    if isinstance(config, TrainingConfig):
+        return {k: torch.as_tensor(v) for k, v in params.items()}
+    if isinstance(config, ClassicalTrainingConfig):
+        return params
+    raise AssertionError(f"unsupported training config type: {type(config).__name__}")
+
+
 def _execute_test_run(
     run_cfg: TestRunConfig,
     experiment_id: str,
@@ -350,14 +430,11 @@ def _execute_test_run(
             raise RuntimeError(f"referenced training run '{train_run_id}' failed: {train_errors[train_run_id]}")
         _, test_data, _ = load_dataset_split(datasets_dir / run_cfg.dataset_name)
         assert isinstance(test_data, Dataset), f"_execute_test_run expects a non empty testset from dataset {run_cfg.dataset_name}"
-        circuit = ConnectivityCircuit(
-            spec=train_cfg_by_id[train_run_id].training_config.into_circuit_spec()
-        )
-        # final_params are stored as numpy arrays; convert back to torch tensors
-        # for predict_value. No grad needed: predict_value runs under no_grad.
-        params = {k: torch.as_tensor(v) for k, v in trained_params[train_run_id].items()}
+        training_config = train_cfg_by_id[train_run_id].training_config
+        model = _make_model(training_config)
+        params = _params_to_runtime(training_config, trained_params[train_run_id])
         n_correct = sum(
-            1 for g in test_data.graphs if circuit.predict_label(params, g.edges) == g.label
+            1 for g in test_data.graphs if model.predict_label(params, g.edges) == g.label
         )
         n_total = len(test_data.graphs)
         return TestRunResult(
@@ -444,7 +521,7 @@ def run_experiment(
     config: ExperimentConfig,
     datasets_dir: str | Path,
     results_dir: str | Path,
-    train_fn: TrainFn = train,
+    train_fn: TrainFn = dispatching_train_fn,
     max_workers: int | None = None,
     show_progress: bool = True,
     verbose: bool = True,
@@ -753,18 +830,65 @@ def load_partial_experiment(
     return config, summary, train_results, test_results
 
 
+def _row_for_training_config(tc: AnyTrainingConfig) -> dict:
+    """Per-backend columns for the experiment DataFrame.
+
+    Shared columns (seed, n_nodes) carry a value for every row. Backend-
+    specific columns (e.g. n_layers, ansatz for quantum; degree, ridge
+    for classical) are None on the other backend; pandas will surface
+    them as NaN/None and downstream analysis can filter via the
+    `backend` column. n_nodes is filled from n_qubits for quantum so
+    that "graph size" can be queried uniformly across backends.
+    """
+    if isinstance(tc, TrainingConfig):
+        return {
+            "backend":     _BACKEND_QUANTUM,
+            "n_nodes":     tc.n_qubits,
+            "seed":        tc.seed,
+            "n_qubits":    tc.n_qubits,
+            "n_layers":    tc.n_layers,
+            "ansatz":      tc.ansatz.value,
+            "reuploading": tc.reuploading.value,
+            "n_epochs":    tc.n_epochs,
+            "degree":      None,
+            "ridge":       None,
+        }
+    if isinstance(tc, ClassicalTrainingConfig):
+        return {
+            "backend":     _BACKEND_CLASSICAL,
+            "n_nodes":     tc.n_nodes,
+            "seed":        tc.seed,
+            "n_qubits":    None,
+            "n_layers":    None,
+            "ansatz":      None,
+            "reuploading": None,
+            "n_epochs":    None,
+            "degree":      tc.degree,
+            "ridge":       tc.ridge,
+        }
+    raise AssertionError(f"unsupported training config type: {type(tc).__name__}")
+
+
 def load_exp_results_as_df(experiment_dir: str | Path) -> pd.DataFrame:
     """Flatten an experiment into a one-row-per-training-run DataFrame.
 
-    Columns:
-      run_id, n_qubits, n_layers, ansatz, reuploading, n_epochs, seed,
-      trainset_name, train_acc, final_loss,
+    Shared columns (filled for both backends):
+      run_id, backend, n_nodes, seed, trainset_name, train_acc, final_loss,
       testset_name, test_acc
 
-    testset_name and test_acc are parallel tuples (one entry per test run that
-    referenced this training run). They preserve the test_runs declaration
-    order from the experiment config; tuples align positionally so
-    `dict(zip(row.testset_name, row.test_acc))` reconstructs the mapping.
+    Quantum-only columns (None on classical rows):
+      n_qubits, n_layers, ansatz, reuploading, n_epochs
+
+    Classical-only columns (None on quantum rows):
+      degree, ridge
+
+    Mixed-backend experiments produce one DataFrame; filter via the
+    `backend` column to isolate either side.
+
+    testset_name and test_acc are parallel tuples (one entry per test run
+    that referenced this training run). They preserve the test_runs
+    declaration order from the experiment config; tuples align positionally
+    so `dict(zip(row.testset_name, row.test_acc))` reconstructs the mapping.
 
     Failed training runs are dropped; failed test runs are omitted from the
     tuples of their parent training run.
@@ -781,21 +905,16 @@ def load_exp_results_as_df(experiment_dir: str | Path) -> pd.DataFrame:
     for tr in train_results:
         if tr.error is not None:
             continue
-        tc = tr.config.training_config
         related = tests_by_train.get(tr.run_id, [])
-        rows.append({
-            "run_id":        tr.run_id,
-            "n_qubits":      tc.n_qubits,
-            "n_layers":      tc.n_layers,
-            "ansatz":        tc.ansatz.value,
-            "reuploading":   tc.reuploading.value,
-            "n_epochs":      tc.n_epochs,
-            "seed":          tc.seed,
+        row: dict = {"run_id": tr.run_id}
+        row.update(_row_for_training_config(tr.config.training_config))
+        row.update({
             "trainset_name": tr.config.dataset_name,
             "train_acc":     float(tr.train_accuracy_history[-1]),
             "final_loss":    float(tr.loss_history[-1]),
             "testset_name":  tuple(t.config.dataset_name for t in related),
             "test_acc":      tuple(t.accuracy for t in related),
         })
+        rows.append(row)
 
     return pd.DataFrame(rows)
