@@ -1,0 +1,17 @@
+{
+  "name": "n4_samples_32",
+  "n_nodes": 4,
+  "n_train": 32,
+  "n_test": 16,
+  "generator": "pool_prefix",
+  "generator_params": {
+    "pool_size": 32,
+    "n_train_sizes": [
+      4,
+      8,
+      16,
+      32
+    ]
+  },
+  "seed": 1410
+}

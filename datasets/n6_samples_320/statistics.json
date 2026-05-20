@@ -1,12 +1,12 @@
 {
-  "generated_at": "2026-05-13T00:31:25",
+  "generated_at": "2026-05-20T23:47:46",
   "train": {
     "n_total": 320,
-    "n_connected": 156,
-    "n_disconnected": 164,
-    "mean_edges": 6.63125,
-    "std_edges": 3.6531183169314403,
-    "mean_diameter_when_connected": 2.4166666666666665,
+    "n_connected": 160,
+    "n_disconnected": 160,
+    "mean_edges": 6.690625,
+    "std_edges": 3.6342003397411924,
+    "mean_diameter_when_connected": 2.41875,
     "max_diameter_when_connected": 5
   },
   "test": {

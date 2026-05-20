@@ -1,5 +1,5 @@
 {
-  "name": "n6_samples",
+  "name": "n6_samples_400",
   "n_nodes": 6,
   "n_train": 400,
   "n_test": 1000,

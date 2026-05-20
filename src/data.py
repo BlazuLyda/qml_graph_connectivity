@@ -302,6 +302,8 @@ def generate_pool_family(
 
     # Generate full pool once — all train sets are strict prefixes
     pool_graphs = _generate_balanced(pool_size // 2, gen, rng)
+    pool_graphs_connected = [g for g in pool_graphs if g.is_connected()]
+    pool_graphs_disconnected = [g for g in pool_graphs if not g.is_connected()]
     pool_edges  = {g.edges for g in pool_graphs}
 
     # Generate the shared test set once, excluding the entire pool
@@ -319,8 +321,11 @@ def generate_pool_family(
 
     results = []
     for n_train in n_train_sizes:
-        name = spec.name if n_train == pool_size else f"{spec.name}_{n_train}"
-        train_graphs = pool_graphs[:n_train]
+        name = f"{spec.name}_{n_train}"
+        train_graphs = (
+            pool_graphs_connected[: n_train // 2]
+            + pool_graphs_disconnected[: n_train // 2]
+        )
 
         child_spec = DatasetSpec(
             name=name, n_nodes=spec.n_nodes,
@@ -597,15 +602,6 @@ UNIFORM_DATASET_SPECS = [
                 generator_params={}, seed=2347),
 ]
 
-# Generated 13.05.2026
-SPLIT_DATASET = [
-    # n6_samples: one spec generates pool + all prefix splits in a single RNG run
-    DatasetSpec(name="n6_samples", n_nodes=6, n_train=400, n_test=1000,
-                generator=GeneratorType.POOL_PREFIX,
-                generator_params={"pool_size": 400, "n_train_sizes": [20, 40, 80, 160, 320, 400]},
-                seed=2348),
-]
-
 # Generated 15.05.2026
 HARD_TEST_SPECS = [
     DatasetSpec(name="n6_hard_test", n_nodes=6, n_train=0, n_test=400,
@@ -613,6 +609,35 @@ HARD_TEST_SPECS = [
                 generator_params={"target_diameter_weights": {2: 0.05, 3: 0.10, 4: 0.15, 5: 20}},
                 seed=2349),
 ]
+
+
+# Generated 20.05.2026
+SPLIT_DATASET = [
+    # n6_samples: one spec generates pool + all prefix splits in a single RNG run
+    DatasetSpec(
+        name="n6_samples",
+        n_nodes=6,
+        n_train=400,
+        n_test=1000,
+        generator=GeneratorType.POOL_PREFIX,
+        generator_params={
+            "pool_size": 400,
+            "n_train_sizes": [20, 40, 80, 160, 320, 400],
+        },
+        seed=2348,
+    ),
+    # n4_samples: one spec generates pool + all prefix splits in a single RNG run
+    DatasetSpec(
+        name="n4_samples",
+        n_nodes=4,
+        n_train=32,
+        n_test=16,
+        generator=GeneratorType.POOL_PREFIX,
+        generator_params={"pool_size": 32, "n_train_sizes": [4, 8, 16, 32]},
+        seed=1410,
+    ),
+]
+
 
 def main(output_root: str | Path = "datasets") -> None:
     """Generate the datasets listed in SPLIT_DATASET and write to disk.
@@ -622,7 +647,7 @@ def main(output_root: str | Path = "datasets") -> None:
     """
     output_root = Path(output_root)
     print(f"Generating datasets to {output_root}")
-    for spec in HARD_TEST_SPECS:
+    for spec in SPLIT_DATASET:
         if spec.generator == GeneratorType.POOL_PREFIX:
             sizes = spec.generator_params["n_train_sizes"]
             print(f"Generating {spec.name} pool family {sizes}...")
