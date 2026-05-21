@@ -1,0 +1,15 @@
+{
+  "run_id": "n4_samples_4_q_s3",
+  "experiment_id": "../results/rq4_classical_vs_quantum_20260521_005746",
+  "timestamp": "2026-05-21T07:39:56",
+  "duration_seconds": 0.8415974149997965,
+  "config": {
+    "run_id": "n4_samples_4_q_s3",
+    "train_run_id": "n4_samples_4_q_s3",
+    "dataset_name": "n4_samples_4"
+  },
+  "n_correct": 12,
+  "n_total": 16,
+  "accuracy": 0.75,
+  "error": null
+}

@@ -16,7 +16,7 @@ A typical workflow:
 """
 
 from __future__ import annotations
-from dataclasses import dataclass, asdict
+from dataclasses import dataclass, asdict, field
 from datetime import datetime
 from pathlib import Path
 from typing import Callable, TypeAlias
@@ -126,6 +126,7 @@ class ExperimentConfig:
     description: str                   # what is being varied and why
     train_runs: list[TrainingRunConfig]
     test_runs: list[TestRunConfig]
+    skip_run_ids: list[str] = field(default_factory=list)
 
     def to_dict(self) -> dict:
         return {
@@ -133,6 +134,7 @@ class ExperimentConfig:
             "description": self.description,
             "train_runs": [r.to_dict() for r in self.train_runs],
             "test_runs": [r.to_dict() for r in self.test_runs],
+            "skipped_runs": self.skip_run_ids,
         }
 
     @classmethod
@@ -142,6 +144,7 @@ class ExperimentConfig:
             description=d["description"],
             train_runs=[TrainingRunConfig.from_dict(r) for r in d["train_runs"]],
             test_runs=[TestRunConfig.from_dict(r) for r in d["test_runs"]],
+            skip_run_ids=d.get("skipped_runs", []),
         )
 
 
@@ -242,7 +245,8 @@ class ExperimentSummary:
     failed_train_run_ids: list[str]
     failed_test_run_ids: list[str]
     n_train_runs_added: int = 0  # train runs actually executed in this call
-    n_test_runs_added: int = 0   # test runs actually executed in this call
+    n_test_runs_added: int = 0  # test runs actually executed in this call
+    n_skipped_runs: int = 0
 
     def to_dict(self) -> dict:
         return asdict(self)
@@ -253,6 +257,7 @@ class ExperimentSummary:
         d = dict(d)
         d.setdefault("n_train_runs_added", 0)
         d.setdefault("n_test_runs_added", 0)
+        d.setdefault("n_skipped_runs", 0)
         return cls(**d)
 
 
@@ -487,6 +492,7 @@ def _merge_configs(existing: ExperimentConfig, new: ExperimentConfig) -> Experim
         description=existing.description,
         train_runs=existing.train_runs + new_train_runs,
         test_runs=existing.test_runs + new_test_runs,
+        skip_run_ids=new.skip_run_ids,
     )
 
 
@@ -633,12 +639,32 @@ def run_experiment(
     scheduled_time = datetime.now().isoformat(timespec="seconds")
     wall_start     = time.monotonic()
 
+    # Filter out skipped runs by train run id
+    train_runs_not_skipped = [
+        r for r in exec_train_runs if r.run_id not in full_config.skip_run_ids
+    ]
+    test_runs_not_skipped = [
+        r for r in exec_test_runs if r.train_run_id not in full_config.skip_run_ids
+    ]
+    num_skipped_runs = (
+        len(exec_train_runs)
+        - len(train_runs_not_skipped)
+        + len(exec_test_runs)
+        - len(test_runs_not_skipped)
+    )
+    exec_train_runs = train_runs_not_skipped
+    exec_test_runs = test_runs_not_skipped
+
     use_parallel = max_workers is not None and max_workers > 1
     n_train = len(exec_train_runs)   # number to execute *in this call*
     n_test  = len(exec_test_runs)
 
     if verbose:
         mode = f"parallel (max_workers={max_workers})" if use_parallel else "sequential"
+        if num_skipped_runs > 0:
+            print(
+                f"[{experiment_id}] Note: {num_skipped_runs} run(s) with run_id in skip_run_ids will be skipped."
+            )
         print(f"[{experiment_id}] Starting '{full_config.name}' — "
               f"{n_train} train run(s), {n_test} test run(s) to execute, {mode}.")
 
@@ -738,6 +764,7 @@ def run_experiment(
         failed_test_run_ids=all_failed_test_run_ids,
         n_train_runs_added=n_train,
         n_test_runs_added=n_test,
+        n_skipped_runs=num_skipped_runs,
     )
 
     if resume_run is not None:
@@ -810,6 +837,20 @@ def load_partial_experiment(
     )
 
     summary_path = experiment_dir / "experiment_summary.json"
+    if not summary_path.exists():
+        print(
+            f"Warning: load_partial_experiment did not find summary file at {summary_path}; trying to find resumed summary."
+        )
+        resumed_summaries = list(
+            experiment_dir.glob("experiment_summary_resumed_*.json")
+        )
+        if resumed_summaries:
+            f"Found resumed summary file: {resumed_summaries[0]}. Loading it instead of missing experiment_summary.json."
+            summary_path = resumed_summaries[0]
+        else:
+            print(
+                f"No resumed summary file found in {experiment_dir}. Returning None for summary."
+            )
     summary: ExperimentSummary | None = (
         ExperimentSummary.from_dict(json.loads(summary_path.read_text()))
         if summary_path.exists() else None
@@ -869,7 +910,9 @@ def _row_for_training_config(tc: AnyTrainingConfig) -> dict:
     raise AssertionError(f"unsupported training config type: {type(tc).__name__}")
 
 
-def load_exp_results_as_df(experiment_dir: str | Path) -> pd.DataFrame:
+def load_exp_results_as_df(
+    experiment_dir: str | Path, loader=load_experiment
+) -> pd.DataFrame:
     """Flatten an experiment into a one-row-per-training-run DataFrame.
 
     Shared columns (filled for both backends):
@@ -893,7 +936,7 @@ def load_exp_results_as_df(experiment_dir: str | Path) -> pd.DataFrame:
     Failed training runs are dropped; failed test runs are omitted from the
     tuples of their parent training run.
     """
-    _, _, train_results, test_results = load_experiment(experiment_dir)
+    _, _, train_results, test_results = loader(experiment_dir)
 
     tests_by_train: dict[str, list[TestRunResult]] = {}
     for t in test_results:

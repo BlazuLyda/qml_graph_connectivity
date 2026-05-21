@@ -397,6 +397,134 @@ def plot_rq1_accuracy_vs_L(
     return ax
 
 
+def plot_classical_vs_quantum_accuracy(
+    df: pd.DataFrame,  # DataFrame defined by function exp_utils.load_exp_results_as_df
+    trainset_base: str,  # Defines trained models
+    trainset_sizes: list[int],
+    testset: int,  # Defines which testset to use
+    ax=None,  # Optional axis to plot on for composite figures
+):
+    """Plot test accuracy vs training set size for models trained on `trainset`,
+    evaluated on `testset` (which may differ from `trainset`).
+    """
+    # Rows whose training run used trainset base.
+    sub = df[df["trainset_name"].str.startswith(trainset_base)]
+    if sub.empty:
+        raise KeyError(
+            f"trainset base {trainset_base!r} not in DataFrame. "
+            f"Available: {sorted(df['trainset_name'].unique().tolist())}"
+        )
+
+    # Long-form view: one row per (training_run, test_run) pair.
+    # long = sub.explode(["testset_name", "test_acc"])
+    # long = long[long["testset_name"] == testset]
+    # if long.empty:
+    #     available = sorted({t for tup in sub["testset_name"] for t in tup})
+    #     raise KeyError(
+    #         f"testset {testset!r} has no test runs for trainset {trainset!r}. "
+    #         f"Available test sets: {available}"
+    #     )
+    # long = long.copy()
+    # long["test_acc"] = long["test_acc"].astype(float)
+
+    # Select trainset with index testset
+    testset_name = str(sub["testset_name"][0][testset])
+    sub["chosen_test_acc"] = sub.apply(lambda row: row["test_acc"][testset], axis=1)
+
+    # Extract trainset size
+    sub["trainset_size"] = sub["trainset_name"].str.extract("_(\\d+)$").astype(int)
+
+    # Split into quantum and classical backends
+    quantum = sub[sub["backend"] == "quantum"]
+    classical = sub[sub["backend"] == "classical"]
+    print(classical)
+
+    quantum_agg = (
+        quantum.groupby("trainset_size")
+        .agg(mean=("chosen_test_acc", "mean"), sd=("chosen_test_acc", "std"))
+        .reset_index()
+        .sort_values("trainset_size")
+    )
+
+    if ax is None:
+        _, ax = plt.subplots(figsize=(8, 5))
+
+    COL_BLUE = "#1f77b4"
+    COL_RED = "#d62728"
+
+    # Scatter quantum results
+    ax.scatter(
+        quantum["trainset_size"],
+        quantum["chosen_test_acc"],
+        color=COL_BLUE,
+        alpha=0.25,
+        s=20,
+        zorder=2,
+    )
+
+    ax.errorbar(
+        quantum_agg["trainset_size"],
+        quantum_agg["mean"],
+        yerr=quantum_agg["sd"],
+        color=COL_BLUE,
+        marker="s",
+        capsize=4,
+        linewidth=1.5,
+        label="Quantum",
+        zorder=2,
+    )
+
+    ax.plot(
+        classical["trainset_size"],
+        classical["chosen_test_acc"],
+        color=COL_RED,
+        zorder=100,
+        label="Classical",
+    )
+
+    # if plot_train_acc:
+    #     train_agg = (
+    #         sub.groupby("n_layers")
+    #         .agg(mean=("train_acc", "mean"), sd=("train_acc", "std"))
+    #         .reset_index()
+    #         .sort_values("n_layers")
+    #     )
+    #     ax.scatter(
+    #         sub["n_layers"],
+    #         sub["train_acc"],
+    #         color="#1f77b4",
+    #         alpha=0.25,
+    #         s=20,
+    #         zorder=1,
+    #     )
+    #     ax.errorbar(
+    #         train_agg["n_layers"],
+    #         train_agg["mean"],
+    #         yerr=train_agg["sd"],
+    #         color="#1f77b4",
+    #         marker="o",
+    #         capsize=4,
+    #         linewidth=1.5,
+    #         label=f"Train ({trainset})",
+    #         zorder=2,
+    #     )
+
+    # ax.scatter(
+    #     long["n_layers"], long["test_acc"], color="#d62728", alpha=0.25, s=20, zorder=1
+    # )
+
+    ax.axhline(0.5, color="gray", linestyle=":", alpha=0.5, label="Random baseline")
+
+    ax.set_xlabel("Train samples")
+    ax.set_ylabel("Accuracy")
+    ax.set_title(f"Accuracy vs samples — train: {trainset_base}, test: {testset_name}")
+    ax.set_xticks(sorted(sub["trainset_size"].unique()))
+    ax.grid(True, alpha=0.3)
+    ax.legend(loc="lower right", fontsize=9)
+
+    return ax
+
+
 # ---------------------------------------------------------------------------
 # Saving
 # ---------------------------------------------------------------------------

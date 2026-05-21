@@ -1,4 +1,5 @@
 #import "@preview/physica:0.9.8": *
+#import "@preview/drafting:0.2.2": *
 
 #set page(margin: 2cm)
 
@@ -122,6 +123,8 @@ The integer $n$ is the size of matrix $M$, so for $q$ qubits we have $n = 4^q$. 
 In this regime $binom(n + k - 1, k) approx n^k / k!$ and the ratio of equations to parameters is approximately $n^(k-1) / (k dot k!)$. For a fixed problem size $n$, thir ratio increases by a factor of approximately $n slash k$ for each additional layer. Hence, in the regime $n >> k$, adding reuploading layers makes the underdetermination worse.
 
 This guides us to choose the number of reuploading layers $k$ as small as possible while still capturing the embedded polynomial degree of the target function. The discussion on what this degree is for the problem of learning graph connectivity is in the main text.
+
+#inline-note[add a forward-pointing paragraph at the end of the "Conclusion on expressivity" subsection that acknowledges the bound is computed against an ambient space, and forwards to §2.2 for the refined picture on binary inputs]
 
 
 #pagebreak()

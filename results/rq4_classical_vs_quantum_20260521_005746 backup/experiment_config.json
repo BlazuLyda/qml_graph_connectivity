@@ -1,0 +1,1518 @@
+{
+  "name": "rq4_classical_vs_quantum",
+  "description": "RQ4 sample-efficiency comparison vs the free-coefficient polynomial baseline at maximal degree. Quantum: n4 L=6 / n6 L=12, TWO_AXIS VARIED, 3 seeds, lr 0.05 with 10x decay at epoch 300. Classical: degree=binom(q,2), one closed-form fit per prefix. Datasets: n*_samples_* prefix families.",
+  "train_runs": [
+    {
+      "run_id": "n4_samples_4_c",
+      "training_config": {
+        "n_nodes": 4,
+        "degree": 6,
+        "seed": 0,
+        "ridge": 0.0,
+        "_backend": "classical"
+      },
+      "dataset_name": "n4_samples_4"
+    },
+    {
+      "run_id": "n4_samples_8_c",
+      "training_config": {
+        "n_nodes": 4,
+        "degree": 6,
+        "seed": 0,
+        "ridge": 0.0,
+        "_backend": "classical"
+      },
+      "dataset_name": "n4_samples_8"
+    },
+    {
+      "run_id": "n4_samples_16_c",
+      "training_config": {
+        "n_nodes": 4,
+        "degree": 6,
+        "seed": 0,
+        "ridge": 0.0,
+        "_backend": "classical"
+      },
+      "dataset_name": "n4_samples_16"
+    },
+    {
+      "run_id": "n4_samples_32_c",
+      "training_config": {
+        "n_nodes": 4,
+        "degree": 6,
+        "seed": 0,
+        "ridge": 0.0,
+        "_backend": "classical"
+      },
+      "dataset_name": "n4_samples_32"
+    },
+    {
+      "run_id": "n4_samples_4_q_s0",
+      "training_config": {
+        "n_qubits": 4,
+        "n_layers": 6,
+        "ansatz": "rx_ry",
+        "reuploading": "varied",
+        "n_epochs": 200,
+        "learning_rate": 0.05,
+        "seed": 1528,
+        "beta_1": 0.9,
+        "beta_2": 0.999,
+        "lr_schedule": {
+          "milestones": [
+            300
+          ],
+          "gamma": 0.1
+        },
+        "_backend": "quantum"
+      },
+      "dataset_name": "n4_samples_4"
+    },
+    {
+      "run_id": "n4_samples_4_q_s1",
+      "training_config": {
+        "n_qubits": 4,
+        "n_layers": 6,
+        "ansatz": "rx_ry",
+        "reuploading": "varied",
+        "n_epochs": 200,
+        "learning_rate": 0.05,
+        "seed": 1314,
+        "beta_1": 0.9,
+        "beta_2": 0.999,
+        "lr_schedule": {
+          "milestones": [
+            300
+          ],
+          "gamma": 0.1
+        },
+        "_backend": "quantum"
+      },
+      "dataset_name": "n4_samples_4"
+    },
+    {
+      "run_id": "n4_samples_4_q_s2",
+      "training_config": {
+        "n_qubits": 4,
+        "n_layers": 6,
+        "ansatz": "rx_ry",
+        "reuploading": "varied",
+        "n_epochs": 200,
+        "learning_rate": 0.05,
+        "seed": 1449,
+        "beta_1": 0.9,
+        "beta_2": 0.999,
+        "lr_schedule": {
+          "milestones": [
+            300
+          ],
+          "gamma": 0.1
+        },
+        "_backend": "quantum"
+      },
+      "dataset_name": "n4_samples_4"
+    },
+    {
+      "run_id": "n4_samples_4_q_s3",
+      "training_config": {
+        "n_qubits": 4,
+        "n_layers": 6,
+        "ansatz": "rx_ry",
+        "reuploading": "varied",
+        "n_epochs": 200,
+        "learning_rate": 0.05,
+        "seed": 4076,
+        "beta_1": 0.9,
+        "beta_2": 0.999,
+        "lr_schedule": {
+          "milestones": [
+            300
+          ],
+          "gamma": 0.1
+        },
+        "_backend": "quantum"
+      },
+      "dataset_name": "n4_samples_4"
+    },
+    {
+      "run_id": "n4_samples_4_q_s4",
+      "training_config": {
+        "n_qubits": 4,
+        "n_layers": 6,
+        "ansatz": "rx_ry",
+        "reuploading": "varied",
+        "n_epochs": 200,
+        "learning_rate": 0.05,
+        "seed": 7936,
+        "beta_1": 0.9,
+        "beta_2": 0.999,
+        "lr_schedule": {
+          "milestones": [
+            300
+          ],
+          "gamma": 0.1
+        },
+        "_backend": "quantum"
+      },
+      "dataset_name": "n4_samples_4"
+    },
+    {
+      "run_id": "n4_samples_8_q_s0",
+      "training_config": {
+        "n_qubits": 4,
+        "n_layers": 6,
+        "ansatz": "rx_ry",
+        "reuploading": "varied",
+        "n_epochs": 200,
+        "learning_rate": 0.05,
+        "seed": 6967,
+        "beta_1": 0.9,
+        "beta_2": 0.999,
+        "lr_schedule": {
+          "milestones": [
+            300
+          ],
+          "gamma": 0.1
+        },
+        "_backend": "quantum"
+      },
+      "dataset_name": "n4_samples_8"
+    },
+    {
+      "run_id": "n4_samples_8_q_s1",
+      "training_config": {
+        "n_qubits": 4,
+        "n_layers": 6,
+        "ansatz": "rx_ry",
+        "reuploading": "varied",
+        "n_epochs": 200,
+        "learning_rate": 0.05,
+        "seed": 5114,
+        "beta_1": 0.9,
+        "beta_2": 0.999,
+        "lr_schedule": {
+          "milestones": [
+            300
+          ],
+          "gamma": 0.1
+        },
+        "_backend": "quantum"
+      },
+      "dataset_name": "n4_samples_8"
+    },
+    {
+      "run_id": "n4_samples_8_q_s2",
+      "training_config": {
+        "n_qubits": 4,
+        "n_layers": 6,
+        "ansatz": "rx_ry",
+        "reuploading": "varied",
+        "n_epochs": 200,
+        "learning_rate": 0.05,
+        "seed": 9104,
+        "beta_1": 0.9,
+        "beta_2": 0.999,
+        "lr_schedule": {
+          "milestones": [
+            300
+          ],
+          "gamma": 0.1
+        },
+        "_backend": "quantum"
+      },
+      "dataset_name": "n4_samples_8"
+    },
+    {
+      "run_id": "n4_samples_8_q_s3",
+      "training_config": {
+        "n_qubits": 4,
+        "n_layers": 6,
+        "ansatz": "rx_ry",
+        "reuploading": "varied",
+        "n_epochs": 200,
+        "learning_rate": 0.05,
+        "seed": 8707,
+        "beta_1": 0.9,
+        "beta_2": 0.999,
+        "lr_schedule": {
+          "milestones": [
+            300
+          ],
+          "gamma": 0.1
+        },
+        "_backend": "quantum"
+      },
+      "dataset_name": "n4_samples_8"
+    },
+    {
+      "run_id": "n4_samples_8_q_s4",
+      "training_config": {
+        "n_qubits": 4,
+        "n_layers": 6,
+        "ansatz": "rx_ry",
+        "reuploading": "varied",
+        "n_epochs": 200,
+        "learning_rate": 0.05,
+        "seed": 887,
+        "beta_1": 0.9,
+        "beta_2": 0.999,
+        "lr_schedule": {
+          "milestones": [
+            300
+          ],
+          "gamma": 0.1
+        },
+        "_backend": "quantum"
+      },
+      "dataset_name": "n4_samples_8"
+    },
+    {
+      "run_id": "n4_samples_16_q_s0",
+      "training_config": {
+        "n_qubits": 4,
+        "n_layers": 6,
+        "ansatz": "rx_ry",
+        "reuploading": "varied",
+        "n_epochs": 200,
+        "learning_rate": 0.05,
+        "seed": 9187,
+        "beta_1": 0.9,
+        "beta_2": 0.999,
+        "lr_schedule": {
+          "milestones": [
+            300
+          ],
+          "gamma": 0.1
+        },
+        "_backend": "quantum"
+      },
+      "dataset_name": "n4_samples_16"
+    },
+    {
+      "run_id": "n4_samples_16_q_s1",
+      "training_config": {
+        "n_qubits": 4,
+        "n_layers": 6,
+        "ansatz": "rx_ry",
+        "reuploading": "varied",
+        "n_epochs": 200,
+        "learning_rate": 0.05,
+        "seed": 681,
+        "beta_1": 0.9,
+        "beta_2": 0.999,
+        "lr_schedule": {
+          "milestones": [
+            300
+          ],
+          "gamma": 0.1
+        },
+        "_backend": "quantum"
+      },
+      "dataset_name": "n4_samples_16"
+    },
+    {
+      "run_id": "n4_samples_16_q_s2",
+      "training_config": {
+        "n_qubits": 4,
+        "n_layers": 6,
+        "ansatz": "rx_ry",
+        "reuploading": "varied",
+        "n_epochs": 200,
+        "learning_rate": 0.05,
+        "seed": 9949,
+        "beta_1": 0.9,
+        "beta_2": 0.999,
+        "lr_schedule": {
+          "milestones": [
+            300
+          ],
+          "gamma": 0.1
+        },
+        "_backend": "quantum"
+      },
+      "dataset_name": "n4_samples_16"
+    },
+    {
+      "run_id": "n4_samples_16_q_s3",
+      "training_config": {
+        "n_qubits": 4,
+        "n_layers": 6,
+        "ansatz": "rx_ry",
+        "reuploading": "varied",
+        "n_epochs": 200,
+        "learning_rate": 0.05,
+        "seed": 5676,
+        "beta_1": 0.9,
+        "beta_2": 0.999,
+        "lr_schedule": {
+          "milestones": [
+            300
+          ],
+          "gamma": 0.1
+        },
+        "_backend": "quantum"
+      },
+      "dataset_name": "n4_samples_16"
+    },
+    {
+      "run_id": "n4_samples_16_q_s4",
+      "training_config": {
+        "n_qubits": 4,
+        "n_layers": 6,
+        "ansatz": "rx_ry",
+        "reuploading": "varied",
+        "n_epochs": 200,
+        "learning_rate": 0.05,
+        "seed": 2482,
+        "beta_1": 0.9,
+        "beta_2": 0.999,
+        "lr_schedule": {
+          "milestones": [
+            300
+          ],
+          "gamma": 0.1
+        },
+        "_backend": "quantum"
+      },
+      "dataset_name": "n4_samples_16"
+    },
+    {
+      "run_id": "n4_samples_32_q_s0",
+      "training_config": {
+        "n_qubits": 4,
+        "n_layers": 6,
+        "ansatz": "rx_ry",
+        "reuploading": "varied",
+        "n_epochs": 200,
+        "learning_rate": 0.05,
+        "seed": 2416,
+        "beta_1": 0.9,
+        "beta_2": 0.999,
+        "lr_schedule": {
+          "milestones": [
+            300
+          ],
+          "gamma": 0.1
+        },
+        "_backend": "quantum"
+      },
+      "dataset_name": "n4_samples_32"
+    },
+    {
+      "run_id": "n4_samples_32_q_s1",
+      "training_config": {
+        "n_qubits": 4,
+        "n_layers": 6,
+        "ansatz": "rx_ry",
+        "reuploading": "varied",
+        "n_epochs": 200,
+        "learning_rate": 0.05,
+        "seed": 8603,
+        "beta_1": 0.9,
+        "beta_2": 0.999,
+        "lr_schedule": {
+          "milestones": [
+            300
+          ],
+          "gamma": 0.1
+        },
+        "_backend": "quantum"
+      },
+      "dataset_name": "n4_samples_32"
+    },
+    {
+      "run_id": "n4_samples_32_q_s2",
+      "training_config": {
+        "n_qubits": 4,
+        "n_layers": 6,
+        "ansatz": "rx_ry",
+        "reuploading": "varied",
+        "n_epochs": 200,
+        "learning_rate": 0.05,
+        "seed": 7423,
+        "beta_1": 0.9,
+        "beta_2": 0.999,
+        "lr_schedule": {
+          "milestones": [
+            300
+          ],
+          "gamma": 0.1
+        },
+        "_backend": "quantum"
+      },
+      "dataset_name": "n4_samples_32"
+    },
+    {
+      "run_id": "n4_samples_32_q_s3",
+      "training_config": {
+        "n_qubits": 4,
+        "n_layers": 6,
+        "ansatz": "rx_ry",
+        "reuploading": "varied",
+        "n_epochs": 200,
+        "learning_rate": 0.05,
+        "seed": 3842,
+        "beta_1": 0.9,
+        "beta_2": 0.999,
+        "lr_schedule": {
+          "milestones": [
+            300
+          ],
+          "gamma": 0.1
+        },
+        "_backend": "quantum"
+      },
+      "dataset_name": "n4_samples_32"
+    },
+    {
+      "run_id": "n4_samples_32_q_s4",
+      "training_config": {
+        "n_qubits": 4,
+        "n_layers": 6,
+        "ansatz": "rx_ry",
+        "reuploading": "varied",
+        "n_epochs": 200,
+        "learning_rate": 0.05,
+        "seed": 6135,
+        "beta_1": 0.9,
+        "beta_2": 0.999,
+        "lr_schedule": {
+          "milestones": [
+            300
+          ],
+          "gamma": 0.1
+        },
+        "_backend": "quantum"
+      },
+      "dataset_name": "n4_samples_32"
+    },
+    {
+      "run_id": "n6_samples_20_c",
+      "training_config": {
+        "n_nodes": 6,
+        "degree": 15,
+        "seed": 0,
+        "ridge": 0.0,
+        "_backend": "classical"
+      },
+      "dataset_name": "n6_samples_20"
+    },
+    {
+      "run_id": "n6_samples_40_c",
+      "training_config": {
+        "n_nodes": 6,
+        "degree": 15,
+        "seed": 0,
+        "ridge": 0.0,
+        "_backend": "classical"
+      },
+      "dataset_name": "n6_samples_40"
+    },
+    {
+      "run_id": "n6_samples_80_c",
+      "training_config": {
+        "n_nodes": 6,
+        "degree": 15,
+        "seed": 0,
+        "ridge": 0.0,
+        "_backend": "classical"
+      },
+      "dataset_name": "n6_samples_80"
+    },
+    {
+      "run_id": "n6_samples_160_c",
+      "training_config": {
+        "n_nodes": 6,
+        "degree": 15,
+        "seed": 0,
+        "ridge": 0.0,
+        "_backend": "classical"
+      },
+      "dataset_name": "n6_samples_160"
+    },
+    {
+      "run_id": "n6_samples_320_c",
+      "training_config": {
+        "n_nodes": 6,
+        "degree": 15,
+        "seed": 0,
+        "ridge": 0.0,
+        "_backend": "classical"
+      },
+      "dataset_name": "n6_samples_320"
+    },
+    {
+      "run_id": "n6_samples_400_c",
+      "training_config": {
+        "n_nodes": 6,
+        "degree": 15,
+        "seed": 0,
+        "ridge": 0.0,
+        "_backend": "classical"
+      },
+      "dataset_name": "n6_samples_400"
+    },
+    {
+      "run_id": "n6_samples_20_q_s0",
+      "training_config": {
+        "n_qubits": 6,
+        "n_layers": 12,
+        "ansatz": "rx_ry",
+        "reuploading": "varied",
+        "n_epochs": 400,
+        "learning_rate": 0.05,
+        "seed": 4666,
+        "beta_1": 0.9,
+        "beta_2": 0.999,
+        "lr_schedule": {
+          "milestones": [
+            300
+          ],
+          "gamma": 0.1
+        },
+        "_backend": "quantum"
+      },
+      "dataset_name": "n6_samples_20"
+    },
+    {
+      "run_id": "n6_samples_20_q_s1",
+      "training_config": {
+        "n_qubits": 6,
+        "n_layers": 12,
+        "ansatz": "rx_ry",
+        "reuploading": "varied",
+        "n_epochs": 400,
+        "learning_rate": 0.05,
+        "seed": 6456,
+        "beta_1": 0.9,
+        "beta_2": 0.999,
+        "lr_schedule": {
+          "milestones": [
+            300
+          ],
+          "gamma": 0.1
+        },
+        "_backend": "quantum"
+      },
+      "dataset_name": "n6_samples_20"
+    },
+    {
+      "run_id": "n6_samples_20_q_s2",
+      "training_config": {
+        "n_qubits": 6,
+        "n_layers": 12,
+        "ansatz": "rx_ry",
+        "reuploading": "varied",
+        "n_epochs": 400,
+        "learning_rate": 0.05,
+        "seed": 2627,
+        "beta_1": 0.9,
+        "beta_2": 0.999,
+        "lr_schedule": {
+          "milestones": [
+            300
+          ],
+          "gamma": 0.1
+        },
+        "_backend": "quantum"
+      },
+      "dataset_name": "n6_samples_20"
+    },
+    {
+      "run_id": "n6_samples_20_q_s3",
+      "training_config": {
+        "n_qubits": 6,
+        "n_layers": 12,
+        "ansatz": "rx_ry",
+        "reuploading": "varied",
+        "n_epochs": 400,
+        "learning_rate": 0.05,
+        "seed": 9602,
+        "beta_1": 0.9,
+        "beta_2": 0.999,
+        "lr_schedule": {
+          "milestones": [
+            300
+          ],
+          "gamma": 0.1
+        },
+        "_backend": "quantum"
+      },
+      "dataset_name": "n6_samples_20"
+    },
+    {
+      "run_id": "n6_samples_20_q_s4",
+      "training_config": {
+        "n_qubits": 6,
+        "n_layers": 12,
+        "ansatz": "rx_ry",
+        "reuploading": "varied",
+        "n_epochs": 400,
+        "learning_rate": 0.05,
+        "seed": 2365,
+        "beta_1": 0.9,
+        "beta_2": 0.999,
+        "lr_schedule": {
+          "milestones": [
+            300
+          ],
+          "gamma": 0.1
+        },
+        "_backend": "quantum"
+      },
+      "dataset_name": "n6_samples_20"
+    },
+    {
+      "run_id": "n6_samples_40_q_s0",
+      "training_config": {
+        "n_qubits": 6,
+        "n_layers": 12,
+        "ansatz": "rx_ry",
+        "reuploading": "varied",
+        "n_epochs": 400,
+        "learning_rate": 0.05,
+        "seed": 2663,
+        "beta_1": 0.9,
+        "beta_2": 0.999,
+        "lr_schedule": {
+          "milestones": [
+            300
+          ],
+          "gamma": 0.1
+        },
+        "_backend": "quantum"
+      },
+      "dataset_name": "n6_samples_40"
+    },
+    {
+      "run_id": "n6_samples_40_q_s1",
+      "training_config": {
+        "n_qubits": 6,
+        "n_layers": 12,
+        "ansatz": "rx_ry",
+        "reuploading": "varied",
+        "n_epochs": 400,
+        "learning_rate": 0.05,
+        "seed": 9089,
+        "beta_1": 0.9,
+        "beta_2": 0.999,
+        "lr_schedule": {
+          "milestones": [
+            300
+          ],
+          "gamma": 0.1
+        },
+        "_backend": "quantum"
+      },
+      "dataset_name": "n6_samples_40"
+    },
+    {
+      "run_id": "n6_samples_40_q_s2",
+      "training_config": {
+        "n_qubits": 6,
+        "n_layers": 12,
+        "ansatz": "rx_ry",
+        "reuploading": "varied",
+        "n_epochs": 400,
+        "learning_rate": 0.05,
+        "seed": 6577,
+        "beta_1": 0.9,
+        "beta_2": 0.999,
+        "lr_schedule": {
+          "milestones": [
+            300
+          ],
+          "gamma": 0.1
+        },
+        "_backend": "quantum"
+      },
+      "dataset_name": "n6_samples_40"
+    },
+    {
+      "run_id": "n6_samples_40_q_s3",
+      "training_config": {
+        "n_qubits": 6,
+        "n_layers": 12,
+        "ansatz": "rx_ry",
+        "reuploading": "varied",
+        "n_epochs": 400,
+        "learning_rate": 0.05,
+        "seed": 352,
+        "beta_1": 0.9,
+        "beta_2": 0.999,
+        "lr_schedule": {
+          "milestones": [
+            300
+          ],
+          "gamma": 0.1
+        },
+        "_backend": "quantum"
+      },
+      "dataset_name": "n6_samples_40"
+    },
+    {
+      "run_id": "n6_samples_40_q_s4",
+      "training_config": {
+        "n_qubits": 6,
+        "n_layers": 12,
+        "ansatz": "rx_ry",
+        "reuploading": "varied",
+        "n_epochs": 400,
+        "learning_rate": 0.05,
+        "seed": 4578,
+        "beta_1": 0.9,
+        "beta_2": 0.999,
+        "lr_schedule": {
+          "milestones": [
+            300
+          ],
+          "gamma": 0.1
+        },
+        "_backend": "quantum"
+      },
+      "dataset_name": "n6_samples_40"
+    },
+    {
+      "run_id": "n6_samples_80_q_s0",
+      "training_config": {
+        "n_qubits": 6,
+        "n_layers": 12,
+        "ansatz": "rx_ry",
+        "reuploading": "varied",
+        "n_epochs": 400,
+        "learning_rate": 0.05,
+        "seed": 2513,
+        "beta_1": 0.9,
+        "beta_2": 0.999,
+        "lr_schedule": {
+          "milestones": [
+            300
+          ],
+          "gamma": 0.1
+        },
+        "_backend": "quantum"
+      },
+      "dataset_name": "n6_samples_80"
+    },
+    {
+      "run_id": "n6_samples_80_q_s1",
+      "training_config": {
+        "n_qubits": 6,
+        "n_layers": 12,
+        "ansatz": "rx_ry",
+        "reuploading": "varied",
+        "n_epochs": 400,
+        "learning_rate": 0.05,
+        "seed": 8930,
+        "beta_1": 0.9,
+        "beta_2": 0.999,
+        "lr_schedule": {
+          "milestones": [
+            300
+          ],
+          "gamma": 0.1
+        },
+        "_backend": "quantum"
+      },
+      "dataset_name": "n6_samples_80"
+    },
+    {
+      "run_id": "n6_samples_80_q_s2",
+      "training_config": {
+        "n_qubits": 6,
+        "n_layers": 12,
+        "ansatz": "rx_ry",
+        "reuploading": "varied",
+        "n_epochs": 400,
+        "learning_rate": 0.05,
+        "seed": 7591,
+        "beta_1": 0.9,
+        "beta_2": 0.999,
+        "lr_schedule": {
+          "milestones": [
+            300
+          ],
+          "gamma": 0.1
+        },
+        "_backend": "quantum"
+      },
+      "dataset_name": "n6_samples_80"
+    },
+    {
+      "run_id": "n6_samples_80_q_s3",
+      "training_config": {
+        "n_qubits": 6,
+        "n_layers": 12,
+        "ansatz": "rx_ry",
+        "reuploading": "varied",
+        "n_epochs": 400,
+        "learning_rate": 0.05,
+        "seed": 5711,
+        "beta_1": 0.9,
+        "beta_2": 0.999,
+        "lr_schedule": {
+          "milestones": [
+            300
+          ],
+          "gamma": 0.1
+        },
+        "_backend": "quantum"
+      },
+      "dataset_name": "n6_samples_80"
+    },
+    {
+      "run_id": "n6_samples_80_q_s4",
+      "training_config": {
+        "n_qubits": 6,
+        "n_layers": 12,
+        "ansatz": "rx_ry",
+        "reuploading": "varied",
+        "n_epochs": 400,
+        "learning_rate": 0.05,
+        "seed": 2411,
+        "beta_1": 0.9,
+        "beta_2": 0.999,
+        "lr_schedule": {
+          "milestones": [
+            300
+          ],
+          "gamma": 0.1
+        },
+        "_backend": "quantum"
+      },
+      "dataset_name": "n6_samples_80"
+    },
+    {
+      "run_id": "n6_samples_160_q_s0",
+      "training_config": {
+        "n_qubits": 6,
+        "n_layers": 12,
+        "ansatz": "rx_ry",
+        "reuploading": "varied",
+        "n_epochs": 400,
+        "learning_rate": 0.05,
+        "seed": 825,
+        "beta_1": 0.9,
+        "beta_2": 0.999,
+        "lr_schedule": {
+          "milestones": [
+            300
+          ],
+          "gamma": 0.1
+        },
+        "_backend": "quantum"
+      },
+      "dataset_name": "n6_samples_160"
+    },
+    {
+      "run_id": "n6_samples_160_q_s1",
+      "training_config": {
+        "n_qubits": 6,
+        "n_layers": 12,
+        "ansatz": "rx_ry",
+        "reuploading": "varied",
+        "n_epochs": 400,
+        "learning_rate": 0.05,
+        "seed": 1613,
+        "beta_1": 0.9,
+        "beta_2": 0.999,
+        "lr_schedule": {
+          "milestones": [
+            300
+          ],
+          "gamma": 0.1
+        },
+        "_backend": "quantum"
+      },
+      "dataset_name": "n6_samples_160"
+    },
+    {
+      "run_id": "n6_samples_160_q_s2",
+      "training_config": {
+        "n_qubits": 6,
+        "n_layers": 12,
+        "ansatz": "rx_ry",
+        "reuploading": "varied",
+        "n_epochs": 400,
+        "learning_rate": 0.05,
+        "seed": 2007,
+        "beta_1": 0.9,
+        "beta_2": 0.999,
+        "lr_schedule": {
+          "milestones": [
+            300
+          ],
+          "gamma": 0.1
+        },
+        "_backend": "quantum"
+      },
+      "dataset_name": "n6_samples_160"
+    },
+    {
+      "run_id": "n6_samples_160_q_s3",
+      "training_config": {
+        "n_qubits": 6,
+        "n_layers": 12,
+        "ansatz": "rx_ry",
+        "reuploading": "varied",
+        "n_epochs": 400,
+        "learning_rate": 0.05,
+        "seed": 6014,
+        "beta_1": 0.9,
+        "beta_2": 0.999,
+        "lr_schedule": {
+          "milestones": [
+            300
+          ],
+          "gamma": 0.1
+        },
+        "_backend": "quantum"
+      },
+      "dataset_name": "n6_samples_160"
+    },
+    {
+      "run_id": "n6_samples_160_q_s4",
+      "training_config": {
+        "n_qubits": 6,
+        "n_layers": 12,
+        "ansatz": "rx_ry",
+        "reuploading": "varied",
+        "n_epochs": 400,
+        "learning_rate": 0.05,
+        "seed": 3665,
+        "beta_1": 0.9,
+        "beta_2": 0.999,
+        "lr_schedule": {
+          "milestones": [
+            300
+          ],
+          "gamma": 0.1
+        },
+        "_backend": "quantum"
+      },
+      "dataset_name": "n6_samples_160"
+    },
+    {
+      "run_id": "n6_samples_320_q_s0",
+      "training_config": {
+        "n_qubits": 6,
+        "n_layers": 12,
+        "ansatz": "rx_ry",
+        "reuploading": "varied",
+        "n_epochs": 400,
+        "learning_rate": 0.05,
+        "seed": 6644,
+        "beta_1": 0.9,
+        "beta_2": 0.999,
+        "lr_schedule": {
+          "milestones": [
+            300
+          ],
+          "gamma": 0.1
+        },
+        "_backend": "quantum"
+      },
+      "dataset_name": "n6_samples_320"
+    },
+    {
+      "run_id": "n6_samples_320_q_s1",
+      "training_config": {
+        "n_qubits": 6,
+        "n_layers": 12,
+        "ansatz": "rx_ry",
+        "reuploading": "varied",
+        "n_epochs": 400,
+        "learning_rate": 0.05,
+        "seed": 8006,
+        "beta_1": 0.9,
+        "beta_2": 0.999,
+        "lr_schedule": {
+          "milestones": [
+            300
+          ],
+          "gamma": 0.1
+        },
+        "_backend": "quantum"
+      },
+      "dataset_name": "n6_samples_320"
+    },
+    {
+      "run_id": "n6_samples_320_q_s2",
+      "training_config": {
+        "n_qubits": 6,
+        "n_layers": 12,
+        "ansatz": "rx_ry",
+        "reuploading": "varied",
+        "n_epochs": 400,
+        "learning_rate": 0.05,
+        "seed": 9914,
+        "beta_1": 0.9,
+        "beta_2": 0.999,
+        "lr_schedule": {
+          "milestones": [
+            300
+          ],
+          "gamma": 0.1
+        },
+        "_backend": "quantum"
+      },
+      "dataset_name": "n6_samples_320"
+    },
+    {
+      "run_id": "n6_samples_320_q_s3",
+      "training_config": {
+        "n_qubits": 6,
+        "n_layers": 12,
+        "ansatz": "rx_ry",
+        "reuploading": "varied",
+        "n_epochs": 400,
+        "learning_rate": 0.05,
+        "seed": 5352,
+        "beta_1": 0.9,
+        "beta_2": 0.999,
+        "lr_schedule": {
+          "milestones": [
+            300
+          ],
+          "gamma": 0.1
+        },
+        "_backend": "quantum"
+      },
+      "dataset_name": "n6_samples_320"
+    },
+    {
+      "run_id": "n6_samples_320_q_s4",
+      "training_config": {
+        "n_qubits": 6,
+        "n_layers": 12,
+        "ansatz": "rx_ry",
+        "reuploading": "varied",
+        "n_epochs": 400,
+        "learning_rate": 0.05,
+        "seed": 8847,
+        "beta_1": 0.9,
+        "beta_2": 0.999,
+        "lr_schedule": {
+          "milestones": [
+            300
+          ],
+          "gamma": 0.1
+        },
+        "_backend": "quantum"
+      },
+      "dataset_name": "n6_samples_320"
+    },
+    {
+      "run_id": "n6_samples_400_q_s0",
+      "training_config": {
+        "n_qubits": 6,
+        "n_layers": 12,
+        "ansatz": "rx_ry",
+        "reuploading": "varied",
+        "n_epochs": 400,
+        "learning_rate": 0.05,
+        "seed": 2839,
+        "beta_1": 0.9,
+        "beta_2": 0.999,
+        "lr_schedule": {
+          "milestones": [
+            300
+          ],
+          "gamma": 0.1
+        },
+        "_backend": "quantum"
+      },
+      "dataset_name": "n6_samples_400"
+    },
+    {
+      "run_id": "n6_samples_400_q_s1",
+      "training_config": {
+        "n_qubits": 6,
+        "n_layers": 12,
+        "ansatz": "rx_ry",
+        "reuploading": "varied",
+        "n_epochs": 400,
+        "learning_rate": 0.05,
+        "seed": 2667,
+        "beta_1": 0.9,
+        "beta_2": 0.999,
+        "lr_schedule": {
+          "milestones": [
+            300
+          ],
+          "gamma": 0.1
+        },
+        "_backend": "quantum"
+      },
+      "dataset_name": "n6_samples_400"
+    },
+    {
+      "run_id": "n6_samples_400_q_s2",
+      "training_config": {
+        "n_qubits": 6,
+        "n_layers": 12,
+        "ansatz": "rx_ry",
+        "reuploading": "varied",
+        "n_epochs": 400,
+        "learning_rate": 0.05,
+        "seed": 5403,
+        "beta_1": 0.9,
+        "beta_2": 0.999,
+        "lr_schedule": {
+          "milestones": [
+            300
+          ],
+          "gamma": 0.1
+        },
+        "_backend": "quantum"
+      },
+      "dataset_name": "n6_samples_400"
+    },
+    {
+      "run_id": "n6_samples_400_q_s3",
+      "training_config": {
+        "n_qubits": 6,
+        "n_layers": 12,
+        "ansatz": "rx_ry",
+        "reuploading": "varied",
+        "n_epochs": 400,
+        "learning_rate": 0.05,
+        "seed": 7152,
+        "beta_1": 0.9,
+        "beta_2": 0.999,
+        "lr_schedule": {
+          "milestones": [
+            300
+          ],
+          "gamma": 0.1
+        },
+        "_backend": "quantum"
+      },
+      "dataset_name": "n6_samples_400"
+    },
+    {
+      "run_id": "n6_samples_400_q_s4",
+      "training_config": {
+        "n_qubits": 6,
+        "n_layers": 12,
+        "ansatz": "rx_ry",
+        "reuploading": "varied",
+        "n_epochs": 400,
+        "learning_rate": 0.05,
+        "seed": 235,
+        "beta_1": 0.9,
+        "beta_2": 0.999,
+        "lr_schedule": {
+          "milestones": [
+            300
+          ],
+          "gamma": 0.1
+        },
+        "_backend": "quantum"
+      },
+      "dataset_name": "n6_samples_400"
+    }
+  ],
+  "test_runs": [
+    {
+      "run_id": "n4_samples_4_c",
+      "train_run_id": "n4_samples_4_c",
+      "dataset_name": "n4_samples_4"
+    },
+    {
+      "run_id": "n4_samples_8_c",
+      "train_run_id": "n4_samples_8_c",
+      "dataset_name": "n4_samples_8"
+    },
+    {
+      "run_id": "n4_samples_16_c",
+      "train_run_id": "n4_samples_16_c",
+      "dataset_name": "n4_samples_16"
+    },
+    {
+      "run_id": "n4_samples_32_c",
+      "train_run_id": "n4_samples_32_c",
+      "dataset_name": "n4_samples_32"
+    },
+    {
+      "run_id": "n4_samples_4_q_s0",
+      "train_run_id": "n4_samples_4_q_s0",
+      "dataset_name": "n4_samples_4"
+    },
+    {
+      "run_id": "n4_samples_4_q_s1",
+      "train_run_id": "n4_samples_4_q_s1",
+      "dataset_name": "n4_samples_4"
+    },
+    {
+      "run_id": "n4_samples_4_q_s2",
+      "train_run_id": "n4_samples_4_q_s2",
+      "dataset_name": "n4_samples_4"
+    },
+    {
+      "run_id": "n4_samples_4_q_s3",
+      "train_run_id": "n4_samples_4_q_s3",
+      "dataset_name": "n4_samples_4"
+    },
+    {
+      "run_id": "n4_samples_4_q_s4",
+      "train_run_id": "n4_samples_4_q_s4",
+      "dataset_name": "n4_samples_4"
+    },
+    {
+      "run_id": "n4_samples_8_q_s0",
+      "train_run_id": "n4_samples_8_q_s0",
+      "dataset_name": "n4_samples_8"
+    },
+    {
+      "run_id": "n4_samples_8_q_s1",
+      "train_run_id": "n4_samples_8_q_s1",
+      "dataset_name": "n4_samples_8"
+    },
+    {
+      "run_id": "n4_samples_8_q_s2",
+      "train_run_id": "n4_samples_8_q_s2",
+      "dataset_name": "n4_samples_8"
+    },
+    {
+      "run_id": "n4_samples_8_q_s3",
+      "train_run_id": "n4_samples_8_q_s3",
+      "dataset_name": "n4_samples_8"
+    },
+    {
+      "run_id": "n4_samples_8_q_s4",
+      "train_run_id": "n4_samples_8_q_s4",
+      "dataset_name": "n4_samples_8"
+    },
+    {
+      "run_id": "n4_samples_16_q_s0",
+      "train_run_id": "n4_samples_16_q_s0",
+      "dataset_name": "n4_samples_16"
+    },
+    {
+      "run_id": "n4_samples_16_q_s1",
+      "train_run_id": "n4_samples_16_q_s1",
+      "dataset_name": "n4_samples_16"
+    },
+    {
+      "run_id": "n4_samples_16_q_s2",
+      "train_run_id": "n4_samples_16_q_s2",
+      "dataset_name": "n4_samples_16"
+    },
+    {
+      "run_id": "n4_samples_16_q_s3",
+      "train_run_id": "n4_samples_16_q_s3",
+      "dataset_name": "n4_samples_16"
+    },
+    {
+      "run_id": "n4_samples_16_q_s4",
+      "train_run_id": "n4_samples_16_q_s4",
+      "dataset_name": "n4_samples_16"
+    },
+    {
+      "run_id": "n4_samples_32_q_s0",
+      "train_run_id": "n4_samples_32_q_s0",
+      "dataset_name": "n4_samples_32"
+    },
+    {
+      "run_id": "n4_samples_32_q_s1",
+      "train_run_id": "n4_samples_32_q_s1",
+      "dataset_name": "n4_samples_32"
+    },
+    {
+      "run_id": "n4_samples_32_q_s2",
+      "train_run_id": "n4_samples_32_q_s2",
+      "dataset_name": "n4_samples_32"
+    },
+    {
+      "run_id": "n4_samples_32_q_s3",
+      "train_run_id": "n4_samples_32_q_s3",
+      "dataset_name": "n4_samples_32"
+    },
+    {
+      "run_id": "n4_samples_32_q_s4",
+      "train_run_id": "n4_samples_32_q_s4",
+      "dataset_name": "n4_samples_32"
+    },
+    {
+      "run_id": "n6_samples_20_c",
+      "train_run_id": "n6_samples_20_c",
+      "dataset_name": "n6_samples_20"
+    },
+    {
+      "run_id": "n6_samples_40_c",
+      "train_run_id": "n6_samples_40_c",
+      "dataset_name": "n6_samples_40"
+    },
+    {
+      "run_id": "n6_samples_80_c",
+      "train_run_id": "n6_samples_80_c",
+      "dataset_name": "n6_samples_80"
+    },
+    {
+      "run_id": "n6_samples_160_c",
+      "train_run_id": "n6_samples_160_c",
+      "dataset_name": "n6_samples_160"
+    },
+    {
+      "run_id": "n6_samples_320_c",
+      "train_run_id": "n6_samples_320_c",
+      "dataset_name": "n6_samples_320"
+    },
+    {
+      "run_id": "n6_samples_400_c",
+      "train_run_id": "n6_samples_400_c",
+      "dataset_name": "n6_samples_400"
+    },
+    {
+      "run_id": "n6_samples_20_q_s0",
+      "train_run_id": "n6_samples_20_q_s0",
+      "dataset_name": "n6_samples_20"
+    },
+    {
+      "run_id": "n6_samples_20_q_s1",
+      "train_run_id": "n6_samples_20_q_s1",
+      "dataset_name": "n6_samples_20"
+    },
+    {
+      "run_id": "n6_samples_20_q_s2",
+      "train_run_id": "n6_samples_20_q_s2",
+      "dataset_name": "n6_samples_20"
+    },
+    {
+      "run_id": "n6_samples_20_q_s3",
+      "train_run_id": "n6_samples_20_q_s3",
+      "dataset_name": "n6_samples_20"
+    },
+    {
+      "run_id": "n6_samples_20_q_s4",
+      "train_run_id": "n6_samples_20_q_s4",
+      "dataset_name": "n6_samples_20"
+    },
+    {
+      "run_id": "n6_samples_40_q_s0",
+      "train_run_id": "n6_samples_40_q_s0",
+      "dataset_name": "n6_samples_40"
+    },
+    {
+      "run_id": "n6_samples_40_q_s1",
+      "train_run_id": "n6_samples_40_q_s1",
+      "dataset_name": "n6_samples_40"
+    },
+    {
+      "run_id": "n6_samples_40_q_s2",
+      "train_run_id": "n6_samples_40_q_s2",
+      "dataset_name": "n6_samples_40"
+    },
+    {
+      "run_id": "n6_samples_40_q_s3",
+      "train_run_id": "n6_samples_40_q_s3",
+      "dataset_name": "n6_samples_40"
+    },
+    {
+      "run_id": "n6_samples_40_q_s4",
+      "train_run_id": "n6_samples_40_q_s4",
+      "dataset_name": "n6_samples_40"
+    },
+    {
+      "run_id": "n6_samples_80_q_s0",
+      "train_run_id": "n6_samples_80_q_s0",
+      "dataset_name": "n6_samples_80"
+    },
+    {
+      "run_id": "n6_samples_80_q_s1",
+      "train_run_id": "n6_samples_80_q_s1",
+      "dataset_name": "n6_samples_80"
+    },
+    {
+      "run_id": "n6_samples_80_q_s2",
+      "train_run_id": "n6_samples_80_q_s2",
+      "dataset_name": "n6_samples_80"
+    },
+    {
+      "run_id": "n6_samples_80_q_s3",
+      "train_run_id": "n6_samples_80_q_s3",
+      "dataset_name": "n6_samples_80"
+    },
+    {
+      "run_id": "n6_samples_80_q_s4",
+      "train_run_id": "n6_samples_80_q_s4",
+      "dataset_name": "n6_samples_80"
+    },
+    {
+      "run_id": "n6_samples_160_q_s0",
+      "train_run_id": "n6_samples_160_q_s0",
+      "dataset_name": "n6_samples_160"
+    },
+    {
+      "run_id": "n6_samples_160_q_s1",
+      "train_run_id": "n6_samples_160_q_s1",
+      "dataset_name": "n6_samples_160"
+    },
+    {
+      "run_id": "n6_samples_160_q_s2",
+      "train_run_id": "n6_samples_160_q_s2",
+      "dataset_name": "n6_samples_160"
+    },
+    {
+      "run_id": "n6_samples_160_q_s3",
+      "train_run_id": "n6_samples_160_q_s3",
+      "dataset_name": "n6_samples_160"
+    },
+    {
+      "run_id": "n6_samples_160_q_s4",
+      "train_run_id": "n6_samples_160_q_s4",
+      "dataset_name": "n6_samples_160"
+    },
+    {
+      "run_id": "n6_samples_320_q_s0",
+      "train_run_id": "n6_samples_320_q_s0",
+      "dataset_name": "n6_samples_320"
+    },
+    {
+      "run_id": "n6_samples_320_q_s1",
+      "train_run_id": "n6_samples_320_q_s1",
+      "dataset_name": "n6_samples_320"
+    },
+    {
+      "run_id": "n6_samples_320_q_s2",
+      "train_run_id": "n6_samples_320_q_s2",
+      "dataset_name": "n6_samples_320"
+    },
+    {
+      "run_id": "n6_samples_320_q_s3",
+      "train_run_id": "n6_samples_320_q_s3",
+      "dataset_name": "n6_samples_320"
+    },
+    {
+      "run_id": "n6_samples_320_q_s4",
+      "train_run_id": "n6_samples_320_q_s4",
+      "dataset_name": "n6_samples_320"
+    },
+    {
+      "run_id": "n6_samples_400_q_s0",
+      "train_run_id": "n6_samples_400_q_s0",
+      "dataset_name": "n6_samples_400"
+    },
+    {
+      "run_id": "n6_samples_400_q_s1",
+      "train_run_id": "n6_samples_400_q_s1",
+      "dataset_name": "n6_samples_400"
+    },
+    {
+      "run_id": "n6_samples_400_q_s2",
+      "train_run_id": "n6_samples_400_q_s2",
+      "dataset_name": "n6_samples_400"
+    },
+    {
+      "run_id": "n6_samples_400_q_s3",
+      "train_run_id": "n6_samples_400_q_s3",
+      "dataset_name": "n6_samples_400"
+    },
+    {
+      "run_id": "n6_samples_400_q_s4",
+      "train_run_id": "n6_samples_400_q_s4",
+      "dataset_name": "n6_samples_400"
+    }
+  ]
+}
