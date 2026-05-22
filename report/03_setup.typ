@@ -47,7 +47,7 @@ $
   ket(psi_0) = H^(times.o q) ket(0)^(times.o q) = ket(+)^(times.o q)
 $
 
-This choice is forced by the encoding: the data-encoding gates $exp(i theta sigma_z^a sigma_z^b)$ are diagonal in the computational basis and would leave $ket(0)^(times.o q)$ invariant.
+This choice is forced by the encoding: the data-encoding gates $exp(i gamma sigma_z^a sigma_z^b)$ are diagonal in the computational basis and would leave $ket(0)^(times.o q)$ invariant.
 
 The circuit consists of $L$ data-reuploading layers. Each layer applies the encoding block $M(A)$ followed by the variational block $W_j (theta_j)$:
 
@@ -73,7 +73,7 @@ $
   W_j (theta_j) = R^(times.o q) (theta_j)
 $
 
-where $R$ is one of three rotation combinations introduced in @sec:report-configurations. Sharing parameters across qubits is what makes the layer permutation-equivariant (@sec:report-theory-q3).
+where $R$ is one of three rotation combinations introduced in @sec:report-configurations. Sharing parameters across qubits is what makes the layer permutation-equivariant (@sec:report-theory-q3). @fig:circuit shows two example circuits drawn from `src/debug_circuit.py`.
 
 === Observable
 
@@ -129,6 +129,8 @@ $
 
 with $a, b in bb(R)$ trainable scalars. The rescaling decouples the decision boundary from the magnitude of $expval(O)$, which is often compressed into a sub-interval of $[-1, 1]$. The scalars $a$ and $b$ also play the role of the constant and scale terms in the classical model (@sec:report-classical).
 
+@tab:param-counts gives the trainable parameter counts for the configurations used in the experiments.
+
 #figure(
   table(
     columns: (auto, auto, auto, auto),
@@ -139,10 +141,10 @@ with $a, b in bb(R)$ trainable scalars. The rescaling decouples the decision bou
     [Variational $theta$ per layer], [1], [2], [3],
     [Encoding $gamma$ per layer], [0/1], [0/1], [0/1],
     [Affine head ($a, b$)], [2], [2], [2],
-    [Total at $L = 8$, `VARIED`],  [10], [18], [26], 
-    [Total at $L = 12$, `VARIED`], [14], [26], [38], 
+    [Total at $L = 8$, `FIXED`],  [10], [18], [26],
+    [Total at $L = 12$, `FIXED`], [14], [26], [38],
   ),
-  caption: [Trainable parameter counts per configuration.]
+  caption: [Trainable parameter counts per configuration. The total rows give the `FIXED`-mode count; for `VARIED` mode add $L$ trainable $gamma_j$ scalars.]
 ) <tab:param-counts>
 
 // Note: the "72/144/216" figures in docs/rq4_analysis.md count theta
@@ -184,7 +186,7 @@ The total gradient is the mean of the per-graph gradients across the training se
 
 === Optimiser
 
-We use PyTorch Adam over the trainable subset of parameters with learning rate $eta = 0.05$, $beta_1 = 0.9$, and $beta_2 = 0.999$. Trainability is defined in `requires_grad` on each tensor: in `FIXED` mode the $gamma$ tensor is frozen; in `VARIED` mode it is trainable. Each experiment runs for a fixed number of epochs (typically 400); RQ3 uses a multi-step learning-rate scheduler that multiplies the rate by $0.1$ at epoch 300 to stabilise the final loss.
+We use PyTorch Adam over the trainable subset of parameters with learning rate $eta = 0.05$, $beta_1 = 0.9$, and $beta_2 = 0.99$. Trainability is defined in `requires_grad` on each tensor: in `FIXED` mode the $gamma$ tensor is frozen; in `VARIED` mode it is trainable. Each experiment runs for a fixed number of epochs (typically 400); the deeper-training experiments (RQ2 and RQ3) use a multi-step learning-rate scheduler that multiplies the rate by $0.1$ at epoch 300 to stabilise the final loss.
 
 === Trained models as binary classifiers
 
@@ -192,7 +194,7 @@ At evaluation time the predicted label is the sign of $hat(y)$: the graph is cla
 
 == Classical Baseline <sec:report-classical>
 
-For the comparison in RQ4 we use the classical polynomial regression model from the project brief: a multivariate polynomial in the binary adjacency entries with free coefficients. By @sec:report-derivation-binq2 the quantum circuit's output, as a polynomial in $A$, has degree at most $binom(q, 2)$ independent of $L$. We therefore fix the classical polynomial at the matching degree $k = binom(q, 2)$, which spans the entire Boolean function class on the $binom(q, 2)$ edge bits.
+For the comparison in RQ4 we use the classical polynomial regression model from the project brief: a multivariate polynomial in the binary adjacency entries with free coefficients. By @sec:report-derivation-binq2 the quantum circuit's output, as a polynomial in $A$, has degree at most $binom(q, 2)$ independent of $L$. We therefore fix the classical polynomial at the matching degree $k = binom(q, 2)$, which spans the entire function family on the $binom(q, 2)$ edge bits.
 
 *Feature map.* We flatten $A$ into a binary edge-indicator vector $bold(a) in {0, 1}^(binom(q, 2))$ in canonical lexicographic order on edge slots. Because $a_e^2 = a_e$ for $a_e in {0, 1}$, every polynomial of degree at most $binom(q, 2)$ in $bold(a)$ reduces to a multilinear polynomial:
 
@@ -200,7 +202,7 @@ $
   f_C (bold(a)) = sum_(S subset.eq E) w_S product_(e in S) a_e
 $
 
-where $S$ ranges over all subsets of the $binom(q, 2)$ edge slots. The feature map $phi.alt (bold(a)) in {0, 1}^P$ has one entry per subset, with $P = 2^(binom(q, 2))$ free coefficients in total. The prediction is the linear function $f_C (bold(a)) = bold(w)^T phi.alt (bold(a))$. For $q = 4$ this gives $P = 64$ coefficients, exactly the dimension of the Boolean function class on six edge bits.
+where $S$ ranges over all subsets of the $binom(q, 2)$ edge slots. The feature map $phi.alt (bold(a)) in {0, 1}^P$ has one entry per subset, with $P = 2^(binom(q, 2))$ free coefficients in total. The prediction is the linear function $f_C (bold(a)) = bold(w)^T phi.alt (bold(a))$. For $q = 4$ this gives $P = 64$ coefficients, exactly the dimension of the function family on six edge bits.
 
 *Training.* The model is linear in $bold(w)$, so with MSE loss on $plus.minus 1$ labels the optimum satisfies the normal equations
 
@@ -208,4 +210,4 @@ $
   Phi^T Phi bold(w) = Phi^T bold(y)
 $
 
-where $Phi in bb(R)^(N times P)$ stacks the per-graph feature vectors $phi.alt (bold(a))$ as rows and $bold(y) in {-1, +1}^N$ stacks the labels in the same order. Training is a single linear solve, with no iterative optimiser. When the system is underdetermined ($N < P$) we use least squares, which returns the minimum-norm solution. The implementation lives in `src/classical.py`.
+where $Phi in bb(R)^(N times P)$ stacks the per-graph feature vectors $phi.alt (bold(a))$ as rows and $bold(y) in {-1, +1}^N$ stacks the labels in the same order. Training is a single linear solve, with no iterative optimiser. When the system is underdetermined ($N < P$) we use least squares. The implementation lives in `src/classical.py`.

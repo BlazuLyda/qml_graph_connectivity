@@ -1,44 +1,11 @@
 #import "@preview/physica:0.9.8": *
 #import "@preview/drafting:0.2.2": *
+#import "notes.typ": note, side-note
 
 = Problem Statement <sec:report-problem>
 
-#inline-note[
-  *Chapter goal.* Set the stage in half a page. Tell the reader what the task is (graph connectivity as a binary classification problem), which class of models we use (a permutation-equivariant variational quantum circuit with data reuploading), and which classical baseline we compare against (a degree-$binom(q, 2)$ multivariate polynomial). End with a forward pointer to the theoretical section. No derivations, no experimental claims, no plots.
+This project trains a variational quantum circuit to classify graph connectivity: given the edge set of an undirected graph on $q$ nodes, decide whether the graph is connected or disconnected. Connectivity is invariant under relabelling of the nodes, so any sensible classifier should produce the same answer regardless of node ordering. This makes the task a clean test problem for quantum models with built-in permutation symmetry, and it admits a natural classical baseline — a polynomial in the entries of the adjacency matrix — for direct comparison.
 
-  *Length target.* Approximately 0.5 page. One opening paragraph framing the task, one paragraph framing the model, one short paragraph stating the comparison axis and forward-referencing the theory.
+The model is a data-reuploading variational quantum circuit with $L$ alternating layers. Each layer applies an Ising-type encoding $M(A) = exp(i sum_(a < b) A_(a b) sigma^z_a sigma^z_b)$ built from the binary adjacency matrix $A$, followed by a variational block that tensors a single-qubit rotation identically across all qubits. The readout is the permutation-invariant mean of single-qubit $Z$ expectations, scaled by an affine head, and trained against $plus.minus 1$ labels under mean squared error. Sharing the variational parameters across qubits is what makes the prediction permutation-equivariant by construction.
 
-  *Style.* Narrative, per `@sec:writing-styles` in `report_outline.typ`. Plain language. Use $q$, $A$, and $f^*$ once they are introduced.
-]
-
-#inline-note[
-  *Subsections.* None planned. This chapter is a single short block of prose with no internal headings. If it grows beyond half a page, split into "Task" and "Approach" with two unnumbered subheadings, but the current plan is no subdivisions.
-]
-
-#inline-note[
-  *Subsection content summaries.*
-
-  - *Task.* Binary classification of undirected labelled graphs on $q$ nodes into connected (label $-1$) and disconnected (label $+1$). State that $q$ is the number of graph nodes and the number of qubits in the circuit.
-
-  - *Model.* A variational quantum circuit with an Ising-type data-encoding layer $M(A)$, a shared-parameter variational layer $W_j(theta_j)$, and a permutation-invariant mean-$Z$ readout with an affine head. State permutation equivariance as a built-in inductive bias.
-
-  - *Comparison axis.* The brief asks us to compare against a classical degree-$k$ multivariate polynomial baseline with free coefficients. State that this is done at full degree $k = binom(q, 2)$, where both models share the same function-class ceiling, and forward-reference the theory section for the justification.
-]
-
-#inline-note[
-  *Completion status.* Not yet written. No existing draft material covers this section.
-
-  Source material to draw on when writing:
-
-  - `CLAUDE.md` $section 2$ (project overview): one-sentence framing of the task, label convention, and stack.
-
-  - `report_outline.typ` $section 1$ and $section 2$: notation and overall framing.
-
-  - `docs/research_questions.md` $section 1$: the problem setting and the connection to the parameter-counting argument.
-]
-
-#inline-note[
-  *Visualisations and tables.* None planned for this section. The reader gets visual content starting in Section 2.
-
-  Optional candidate (not currently scheduled): a small inline diagram showing the high-level data flow $G arrow.r A arrow.r M(A) arrow.r W_j arrow.r expval(O) arrow.r hat(y)$. Decision deferred until Section 3 is drafted, since Section 3 will contain the full circuit diagram.
-]
+Three findings frame the rest of the report. The model has an empirical depth threshold for genuinely learning connectivity, but the threshold is invisible on the natural uniform-$p$ test distribution and only becomes visible once the model is evaluated on a hard distribution built to defeat the edge-count proxy. Adding a third rotation axis ($R_z$) to the variational layer produces no measurable accuracy gain despite increasing the per-layer parameter count by 50%, an outcome the diagonal structure of the encoding leads us to expect. And in the small-training-set regime at $q = 4$, the quantum model dominates a free-coefficient classical polynomial baseline at full expressive degree. @sec:report-theory through @sec:report-experiments develop these results; @sec:report-discussion reads off what they do and do not tell us.

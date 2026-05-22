@@ -4,7 +4,7 @@
 
 = Theory <sec:report-theory>
 
-This chapter develops the theoretical toolbox the rest of the report uses. The first three subsections cover the project description's three theory questions. The fourth subsection refines the polynomial-form result of theory question 1. The chapter closes with a short synthesis that combines all four into the reachable-set framing used in Section 5 and Section 6.
+This chapter develops the theoretical toolbox the rest of the report uses. The first three subsections cover the project description's three theory questions. The fourth subsection refines the polynomial-form result of theory question 1. The chapter closes with a short synthesis that combines all four into the qualitative conclusions used in @sec:report-experiments and @sec:report-discussion.
 
 // Notation used throughout: q for qubits, d = 2^q for Hilbert space dim,
 // L for circuit depth, k = L for the degree of the polynomial in M
@@ -170,14 +170,14 @@ where $S$ ranges over subsets of the $binom(q, 2)$ edge pairs. Each monomial is 
     [Polynomial degree of $h_k$ in $M$], [$k = L$],
     [Monomials in $cal(P)_(k, d^2)$ at $k = 2$], [$binom(d^2 + k - 1, k) = 32,896$],
   ),
-  caption: [Dimensionality comparison for the circuit output $h_k (M(A))$ viewed as a polynomial in the unitary $M$ versus the binary adjacency matrix $A$, at $q = 4$. Restricting the input from an arbitrary $d times d$ unitary to a binary adjacency matrix collapses the ambient space from tens of thousands of monomials down to a function class on six binary parameters.]
+  caption: [Dimensionality comparison for the circuit output $h_k (M(A))$ viewed as a polynomial in the unitary $M$ versus the binary adjacency matrix $A$, at $q = 4$. Restricting the input from an arbitrary $d times d$ unitary to a binary adjacency matrix collapses the ambient space from tens of thousands of monomials down to a function family on six binary parameters.]
 ) <tab:encoding-degree-summary>
 
 == Conclusions <sec:report-theory-conclusions>
 
 The four preceding subsections describe the same model from different angles. We pull them together into three qualitative statements that the experimental section relies on.
 
-*A finite ceiling on what the model can compute.* The polynomial expression from @sec:report-theory-q1 is has a lot of freedom in parameters. A degree-$L$ polynomial in the entries of $M$ allows for many coefficients choices. On binary adjacency matrix inputs the ceiling gets way smaller. By @sec:report-derivation-binq2 the circuit output depends on only $binom(q, 2)$ independent edge variables and contains no monomial of higher degree than $binom(q, 2)$ in those variables. Every graph function the model can produce, at any depth and any setting of the variational parameters, lives in the same finite family. Adding depth doesn't overcome this ceiling.
+*A finite ceiling on what the model can compute.* The polynomial expression from @sec:report-theory-q1 has a lot of freedom in parameters. A degree-$L$ polynomial in the entries of $M$ allows for many coefficient choices. On binary adjacency matrix inputs the ceiling gets much smaller. By @sec:report-derivation-binq2 the circuit output depends on only $binom(q, 2)$ independent edge variables and contains no monomial of higher degree than $binom(q, 2)$ in those variables. Every graph function the model can produce, at any depth and any setting of the variational parameters, lives in the same finite family. Adding depth doesn't overcome this ceiling.
 
 *Depth controls how much of that ceiling is actually reached.* Within the binary-input ceiling the set of functions the model can represent grows with depth. Some functions, including graph connectivity, are not in this set at very small depth and only become representable once the depth is large enough. We refer to this informally as the _connectivity depth_: the smallest depth at which graph connectivity becomes representable by the model. The connectivity depth depends on the choice of ansatz and has no closed-form expression. RQ2 (@sec:report-rq2) measures upper bounds on it for $q = 6$.
 

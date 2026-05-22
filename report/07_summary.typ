@@ -1,30 +1,11 @@
 #import "@preview/physica:0.9.8": *
 #import "@preview/drafting:0.2.2": *
+#import "notes.typ": note, side-note
 
 = Summary <sec:report-summary>
 
-#inline-note[
-  *Chapter goal.* Close the report in half a page. Three paragraphs: theoretical contributions, empirical contributions, open work. No new claims, no new figures. Every statement here should already be supported by a previous chapter.
+The theoretical contribution links the project description's polynomial-degree framing to the operational function family the model actually realises. Theory questions 1 and 2 (@sec:report-theory-q1, @sec:report-theory-q2) establish that the circuit output is a degree-$L$ polynomial in the entries of the encoding $M$, with trainable parameter count far below the ambient polynomial-space dimension. Theory question 3 (@sec:report-theory-q3) shows that the experimental ansatz family is permutation-equivariant. The fourth derivation (@sec:report-derivation-binq2) collapses these bounds on the binary adjacency inputs we actually use: the circuit output, viewed as a polynomial in $A$, has degree at most $binom(q, 2)$ independent of $L$. This turns the project description's literal classical comparison from intractable to tractable at $q = 4$.
 
-  *Length target.* 0.5 page. If the chapter grows beyond this, the new content belongs in the discussion (@sec:report-discussion), not here.
+The empirical contribution is four results. RQ1 (@sec:report-rq1) measured a between-seed standard deviation of about $0.018$ on a standard configuration, low enough to support modest seed budgets in the rest of the project. RQ2 (@sec:report-rq2) located the connectivity depth upper bound at $L = 12$ for $q = 6$ using the hard test distribution, with low-depth models scoring below random on that distribution and uniform-test accuracy giving no indication that anything was wrong. RQ3 (@sec:report-rq3) confirmed the $R_z$-redundancy prediction at the clean cell and falsified the naive monotone-width hypothesis asymmetrically: `ONE_AXIS` is stuck at chance, `TWO_AXIS` and `THREE_AXIS` are indistinguishable. RQ4 (@sec:report-rq4) showed the quantum model dominating the classical baseline at every training-set size at $q = 4$, supporting the sample-efficiency hypothesis in that one cell.
 
-  *Style.* Compact narrative. No bullet lists; no equations except for the symbol $L^*$.
-]
-
-#inline-note[
-  *Subsections.* None planned. Three short paragraphs in plain narrative form, no internal headings.
-]
-
-#inline-note[
-  *Subsection content summaries.*
-
-  - *Paragraph 1: what was established theoretically.* The polynomial-degree framework of $section 2.1$ to $section 2.4$, with the binq2 bound on the encoding degree in $A$ as the bridge between the brief's $M$-framing and the operationally meaningful $A$-framing. The $R_z$-commutation observation and the $R_x$-only insufficiency observation as new structural results, both flowing from the same Boolean-Fourier reduction.
-
-  - *Paragraph 2: what was found empirically.* RQ1 calibrated the seed budget at $tilde 0.013$ SD. RQ2 located $L^*$ for $q = 6$ between 4 and 12 using the hard test distribution, with low-$L$ models exhibiting the predicted shortcut signature. RQ3 confirmed both the $R_z$ null and the $R_x$-only structural failure to machine precision. RQ4 tested the inductive-bias hypotheses (sample efficiency and orbit completion) against the classical baseline.
-
-  - *Paragraph 3: what remains open.* Larger $q$ to test the predicted dependence of $L^*$ on graph size. Per-diameter accuracy decomposition for the deep models to verify they have learned diameter-sensitive features rather than memorising. A trivial-baseline check on the hard test set to anchor the below-random interpretation.
-
-  *Completion status.* No prose draft. All content already covered in Section 2 and Section 5; this chapter is purely a re-statement and pointer.
-
-  *Visualisations/tables.* None planned.
-]
+Three pieces of work remain open. The classical-versus-quantum comparison at $q = 6$, which is the size the rest of the report frames its theoretical argument around, was descoped because of compute and time constraints; running it is the most direct way to close the headline RQ4 question. A per-graph error analysis of which graphs the deep models misclassify would clarify whether the $L = 12$ model is solving connectivity exactly or only approximating it well on the hard distribution. And the question of how the connectivity depth scales with $q$ — which the theory does not pin down — would require running the depth sweep at larger sizes than were practical in this project.

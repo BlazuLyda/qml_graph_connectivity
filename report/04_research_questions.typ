@@ -36,7 +36,7 @@ The model's representational power grows with number of layers (@sec:report-theo
 
 The variational layer can be built from one, two, or three rotation axes, giving the `ONE_AXIS`, `TWO_AXIS`, and `THREE_AXIS` ansatzes of @sec:report-configurations. We test two hypotheses: one structural and one naive.
 
-*Hypothesis 1 ($R_z$ redundancy).* The naive parameter count would suggest that $R_x R_y R_z$ is strictly more expressive per layer than $R_x R_y$. The specific structure of our circuit counters this expectation. Two commuting properties remove most of the extra freedom that the additional $R_z$ usually provides. First, $R_z$ commutes with the encoding $M$: both are diagonal in the computational basis. Every $R_z$ rotation can therefore slide past every encoding layer. Second, $R_z$ commutes with the observable $sum_i sigma^z_i$, so the $R_z$ rotation closest to the measurement contributes nothing detectable. We expect `THREE_AXIS` to perform within seed noise of `TWO_AXIS`.
+*Hypothesis 1 ($R_z$ redundancy).* The naive parameter count would suggest that $R_x R_y R_z$ is strictly more expressive per layer than $R_x R_y$. The specific structure of our circuit counters this expectation. Two commuting properties remove most of the extra freedom that the additional $R_z$ usually provides. First, $R_z$ commutes with the encoding $M$: both are diagonal in the computational basis. Every $R_z$ rotation can therefore slide past every encoding layer. Second, $R_z$ commutes with the readout operator $sum_i sigma^z_i$, so the $R_z$ rotation closest to the measurement contributes nothing detectable. We expect `THREE_AXIS` to perform within seed noise of `TWO_AXIS`.
 
 #note[
   The commutation argument is partial, not a full reduction. After commuting an $R_z$ through an encoding layer it sits between $R_x$ rotations of adjacent variational layers, where it no longer commutes with the surrounding gates. The claim therefore is "the extra $R_z$ degree of freedom contributes much less than parameter counting suggests", not "$R_x R_y R_z$ is mathematically equivalent to $R_x R_y$". The empirical observation is stronger than what the commutation argument alone can prove.
@@ -52,14 +52,14 @@ $
 
 *Falsifier.* The ordering is violated at matched depth and encoding mode.
 
-A secondary axis sweeps the encoding mode (`FIXED` versus `VARIED`) with no specific hypothesis other than the naive one: more parameters should give better performance. 
+A secondary axis sweeps the encoding mode (`FIXED` versus `VARIED`) with no specific hypothesis other than the naive one: `VARIED`, the more expressive mode, should give at least as good performance as `FIXED`.
 
 *Role.* RQ3 explores how much the ansatz size and encoding matters for connectivity learning, and if the structural argument of Hypothesis 1 is supported by experiments.
 
 == RQ4: Comparison with the Classical Polynomial Baseline <sec:report-rq4-motivation>
 
-The project description asks for a comparison against a multivariate polynomial baseline with free coefficients. On binary adjacency inputs both the quantum model and the classical baseline at full degree $k = binom(q, 2)$ share the same function-class ceiling (@sec:report-theory-conclusions), so the comparison is not about expressivity. It is about whether the quantum model's structural inductive biases (permutation invariance from the shared-parameter ansatz, edge symmetry from the IsingZZ Hamiltonian) translate into better generalisation than an unconstrained baseline in the same function family.
+The project description asks for a comparison against a multivariate polynomial baseline with free coefficients. On binary adjacency inputs both the quantum model and the classical baseline at full degree $k = binom(q, 2)$ live in the same function family (@sec:report-theory-conclusions), so the comparison is not about expressivity. It is about whether the quantum model's structural inductive biases (permutation invariance from the shared-parameter ansatz, edge symmetry from the IsingZZ Hamiltonian, which treats edge $(a, b)$ and edge $(b, a)$ identically) translate into better generalisation than an unconstrained baseline in the same function family.
 
 *Hypothesis (sample efficiency).* At small training-set size $N$, the quantum model's inductive biases prevent it from overfitting to non-invariant features that the free-coefficient classical baseline can exploit. The quantum model should therefore reach higher test accuracy than the classical baseline in the data-scarce regime. *Falsifier.* Classical test accuracy matches or exceeds quantum test accuracy at small $N$.
 
-*Role.* RQ4 closes the report by answering the project description's literal comparison by reinterpretting it as a test of inductive bias rather than expressivity.
+*Role.* RQ4 closes the report by answering the project description's literal comparison by reinterpreting it as a test of inductive bias rather than expressivity.

@@ -43,8 +43,8 @@ Each research question from @sec:report-rqs is presented here in the same framew
 ) <tab:rq2-depth>
 
 #figure(
-  image("figures/rq1_deep_accuracy_hard_test.png", width: 90%),
-  caption: [Hard-test accuracy on `n6_hard_test` as a function of depth $L$ on $q = 6$. Each point is the mean across 5 initialisation seeds, with a one-standard-deviation band. The shortcut regime ($L lt.eq 3$, below the random-guess line at $0.5$), the high-variance transition regime ($L in {4, 6, 8}$), and the tight high-accuracy regime ($L = 12$) are visible as three qualitatively distinct depths bands.]
+  image("figures/rq1_deep_accuracy_hard_test.png", width: 80%),
+  caption: [Hard-test accuracy on `n6_hard_test` as a function of depth $L$ on $q = 6$. Each point is the mean across 5 initialisation seeds, with a one-standard-deviation band. The low-depth regime ($L lt.eq 3$, below the random-guess line at $0.5$), the high-variance transition regime ($L in {4, 6, 8}$), and the tight high-accuracy regime ($L = 12$) are visible as three qualitatively distinct depth bands.]
 ) <fig:rq2-hard>
 
 *Discussion.* We can distinguish three regimes.
@@ -87,13 +87,13 @@ Uniform-test accuracy alone is insufficient to distinguish these three regimes: 
   caption: [Hard-test accuracy by ansatz across the four ($L$, encoding) cells. Mean $plus.minus$ standard deviation across 8 initialisation seeds.]
 ) <tab:rq3-hard>
 
-The pattern across cells is the same: `ONE_AXIS` sits at chance, and `TWO_AXIS` and `THREE_AXIS` are indistinguishable within seed noise. The empirical ordering is `ONE_AXIS` $lt.double$ `TWO_AXIS` $approx$ `THREE_AXIS`.
+The pattern across cells is the same: `ONE_AXIS` sits at chance, and `TWO_AXIS` and `THREE_AXIS` are indistinguishable within seed noise despite `THREE_AXIS` having 50% more variational parameters per layer (@tab:param-counts). The empirical ordering is `ONE_AXIS` $lt.double$ `TWO_AXIS` $approx$ `THREE_AXIS`.
 
 H1 ($R_z$ commutation) is supported. At the clean cell $L = 12$ `VARIED`, the gap $Delta_(R_z) = "acc"("THREE_AXIS") - "acc"("TWO_AXIS") = 0.011$ is well below the between seed standard deviation of $0.05$-$0.06$. The same null appears at $L = 12$ `FIXED` ($Delta_(R_z) = -0.024$) and $L = 8$ `FIXED` ($-0.029$). The $L = 8$ `VARIED` cell is an apparent exception ($Delta_(R_z) = 0.318$), but inspection of per-seed values shows that `TWO_AXIS` at this specific cell is bimodal: most seeds fall near $0.31$ on the hard set and a few reach $0.93$. The mean of $0.475$ therefore reflects optimisation failure in the lower mode rather than a representational gap. The cleanest cell ($L = 12$ `VARIED`) is the one in which `TWO_AXIS` succeeds reliably, and the null is sharp there.
 
 H2 (ansatz width) is violated. The ordering is not monotone: `TWO_AXIS` is roughly tied with `THREE_AXIS` (consistent with H1), while `ONE_AXIS` is dramatically below both. `ONE_AXIS` hard-test accuracy is at chance in every cell ($0.49$ to $0.52$), and uniform-test accuracy is similarly stuck near $0.48$. The seed standard deviation is tiny ($0.02$-$0.05$): every initialisation produces essentially the same chance-level output. The gap between `ONE_AXIS` and `TWO_AXIS` is therefore much larger than parameter counting would suggest, and the gap between `TWO_AXIS` and `THREE_AXIS` is much smaller. The naive monotone hypothesis underestimates the first gap and overestimates the second.
 
-The `FIXED` versus `VARIED` axis does not change the qualitative pattern. At $L = 12$ `TWO_AXIS` the `VARIED` mode is cleaner than `FIXED` (SD $0.050$ versus $0.164$ on the hard set); on the uniform-test split they are essentially indistinguishable ($0.952 plus.minus 0.012$ versus $0.951 plus.minus 0.016$). The encoding-mode effect appears as a training-stability effect rather than a function-class effect.
+The `FIXED` versus `VARIED` axis does not change the qualitative pattern. At $L = 12$ `TWO_AXIS` the `VARIED` mode is cleaner than `FIXED` (SD $0.050$ versus $0.164$ on the hard set); on the uniform-test split they are essentially indistinguishable ($0.952 plus.minus 0.012$ versus $0.951 plus.minus 0.016$). The encoding-mode effect appears as a training-stability effect rather than a function-family effect.
 
 *Discussion.* H1 was the predicted finding. H2 was a naive baseline that the experiment falsified in an asymmetric way. The two observations together motivate an experiment-informed structural analysis of `ONE_AXIS`: with $R_x$ as the only rotation axis and a diagonal encoding, the encoding's contribution to the state is only in phase, while the observable $expval(sigma^z)$ depends on computational basis states magnitudes. Adding $R_y$ is what allows encoding phases to become measurable magnitudes.
 
@@ -103,9 +103,9 @@ The `FIXED` versus `VARIED` axis does not change the qualitative pattern. At $L 
 
 == RQ4: Comparison with the Classical Polynomial Baseline <sec:report-rq4>
 
-*Prediction.* From @sec:report-derivation-binq2: on binary adjacency inputs, the classical baseline at full degree $k = binom(q, 2)$ and the quantum model at any sufficient depth share the same function-class domain. The comparison is therefore not about expressivity. The hypothesis stated in @sec:report-rq4-motivation is that the quantum model is more sample-efficient at small training-set size because permutation invariance and edge symmetry rule out non-invariant features the classical baseline can overfit to.
+*Prediction.* From @sec:report-derivation-binq2: on binary adjacency inputs, the classical baseline at full degree $k = binom(q, 2)$ and the quantum model at any sufficient depth share the same function family. The comparison is therefore not about expressivity. The hypothesis stated in @sec:report-rq4-motivation is that the quantum model is more sample-efficient at small training-set size because permutation invariance and edge symmetry rule out non-invariant features the classical baseline can overfit to.
 
-*Setup.* Source `results/rq4_classical_vs_quantum_20260521_005746` (originally RQ3 in the notebook `src/classical_comparison_exp.ipynb`). Two cells were planned:
+*Setup.* Source `results/rq4_classical_vs_quantum_20260521_005746` (the section labelled `RQ4 (previously RQ3)` in `src/classical_comparison_exp.ipynb`). Two cells were planned:
 
 - $q = 4$, evaluated on both the prefix's own test set (a balanced 16-graph subset of the universe) and on the full 64-graph universe `n4_complete`. Quantum: `TWO_AXIS`, `VARIED`, $L = 6$, 200 epochs, 5 initialisation seeds. Classical: degree $k = binom(4, 2) = 6$, 64 free coefficients, single closed-form least-squares fit per training-set size. Training-set sizes $N in {4, 8, 16, 32}$.
 
