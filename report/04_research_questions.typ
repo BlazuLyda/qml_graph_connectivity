@@ -1,88 +1,65 @@
 #import "@preview/physica:0.9.8": *
 #import "@preview/drafting:0.2.2": *
+#import "notes.typ": note, side-note
 
-= Research Questions and Hypotheses <sec:report-rqs>
+= Research Questions <sec:report-rqs>
 
-#inline-note[
-  *Chapter goal.* Inventory the four research questions in narrative order with their motivations, sharp hypotheses, and explicit falsifiers. No experimental design here, no datasets, no numbers. Section 5 is responsible for the operational specification of each RQ.
+This chapter goes through the four research questions we stated. Each is presented as one short paragraph: motivation, hypothesis, and the role of the question in the project. The experimental design, datasets, and numbers are given in @sec:report-experiments.
 
-  *Length target.* Approximately 1 page total, around a quarter page per RQ. One paragraph per RQ, structured uniformly: motivation in one sentence, hypothesis statement, falsifier, and one sentence on its role in the project.
+The report numbers the research questions in narrative order RQ1 to RQ4, which is not the order in which they were planned or implemented. The mapping to the original IDs used in the project notes and source code is given in @tab:rq-renumbering, so the repository code is understandable.
 
-  *Style.* Technical-leaning narrative per `@sec:writing-styles`. Each hypothesis must be falsifiable in the sense of `@sec:framing-depth-target` framing point 8. The renumbering from the original IDs (RQ7, RQ1, RQ4, RQ3) is acknowledged once and never repeated.
-]
-
-#inline-note[
-  *Renumbering box.* Open the chapter with a short callout that the final report uses RQ1 to RQ4 in narrative order. The mapping table from `report_outline.typ` $section "Research Questions"$ should be included here verbatim. Refer the reader to that table once, then never repeat the renumbering.
-]
+#figure(
+  table(
+    columns: 3,
+    align: (left, left, left),
+    table.header([*Final report*], [*Original ID*], [*Topic*]),
+    [RQ1], [RQ7], [Training stability and seed variance],
+    [RQ2], [RQ1], [Effect of circuit depth],
+    [RQ3], [RQ4], [Ansatz and encoding type comparison],
+    [RQ4], [RQ3], [Comparison with classical polynomial baseline],
+  ),
+  caption: [Mapping between the final report's research-question numbering and the original IDs used in the planning notes and source code.]
+) <tab:rq-renumbering>
 
 == RQ1: Training Stability and Seed Variance <sec:report-rq1-motivation>
 
-#inline-note[
-  *Subsection goal.* Frame RQ1 as the calibration step that justifies all later seed-count choices. Originally RQ7.
-
-  *Content summary.* One short paragraph. Hypothesis: the seed-to-seed standard deviation of final test accuracy under fixed configuration is small enough relative to the smallest effect size of interest elsewhere that 3 to 5 seeds suffices for the remaining RQs. Falsifier: SD across $n$ seeds is comparable to or larger than the gaps the other RQs intend to resolve. Role: smoke test for the training pipeline plus seed-budget calibration.
-
-  *Completion status.* Not yet written. The hypothesis content is in `docs/research_questions.md` $section 2$.
-
-  *Visualisations/tables.* None in this chapter. The RQ1 result figure lives in Section 5.1.
-]
+The variational quantum circuit has a tricky training landscape. Different initialisations reach different final loss values, so a single seed test accuracy is not a reliable summary of a configuration. *Hypothesis.* The between seed standard deviation of final test accuracy for a fixed configuration is small enough relative to the effect sizes targeted by the other research questions that 3 to 8 seeds is justified for all other experiments. *Falsifier.* The standard deviation across seeds is comparable to or larger than the smallest gaps RQ2, RQ3, and RQ4 aim to resolve. *Role.* RQ1 motivates the seed number used in the project.
 
 == RQ2: Effect of Circuit Depth <sec:report-rq2-motivation>
 
-#inline-note[
-  *Subsection goal.* Frame the depth sweep as locating an empirical upper bound on $L^*$ for graph connectivity, using the hard test distribution to defeat the edge-count shortcut. Originally RQ1.
+The model's representational power grows with number of layers (@sec:report-theory-conclusions). Graph connectivity is a non-trivial structural property, so it is not expected to be representable at very low depth. RQ2 asks at what depth the model genuinely learns connectivity, evaluated on a test distribution that is harder to trick than the training distribution.
 
-  *Content summary.* One paragraph with three pieces:
+*Hypothesis (depth threshold).* There exists a connectivity depth below which the model cannot represent graph connectivity and above which it can. Test accuracy on the hard distribution should therefore be flat-low at small depth, rise sharply across this threshold, and saturate above it. *Falsifier.* Hard-test accuracy is flat in $L$, or shows no transition in the tested range. *Role.* RQ2 produces the empirical evidence for correct circuit depth to be used for RQ3 and RQ4.
 
-  - Hypothesis 1 (depth threshold). There exists an empirical depth $L^*$ such that for $L < L^*$ the model cannot represent connectivity and resorts to a coarse heuristic, and for $L >= L^*$ the model represents connectivity to within its ansatz constraints.
-
-  - Hypothesis 2 (shortcut detection). On a uniform-$p$ test distribution, edge count is a usable shortcut: low-$L$ models reach high test accuracy without learning connectivity. On the edge-count-matched hard distribution, models that have only learned the shortcut score below random.
-
-  - Falsifier. If accuracy on the hard distribution is at or above chance for every $L$ in the sweep, the shortcut-detection story is wrong. If hard-distribution accuracy is flat in $L$, the depth-threshold story is wrong.
-
-  Role: the depth threshold is one of the two headline experimental findings.
-
-  *Completion status.* Hypotheses drafted in `docs/research_questions.md` $section 3$ and `docs/rq1_hard_test_analysis.md`. Pull the hypothesis statements and condense to a single paragraph.
-
-  *Visualisations/tables.* None in this chapter. RQ2 figures live in Section 5.2.
-]
 
 == RQ3: Ansatz and Encoding-Strength Comparison <sec:report-rq3-motivation>
 
-#inline-note[
-  *Subsection goal.* Frame the ansatz comparison as testing two sharp structural predictions: the $R_z$-commutation null and the $R_x$-only insufficiency. Originally RQ4.
+The variational layer can be built from one, two, or three rotation axes, giving the `ONE_AXIS`, `TWO_AXIS`, and `THREE_AXIS` ansatzes of @sec:report-configurations. We test two hypotheses: one structural and one naive.
 
-  *Content summary.* One paragraph with three pieces:
+*Hypothesis 1 ($R_z$ redundancy).* The naive parameter count would suggest that $R_x R_y R_z$ is strictly more expressive per layer than $R_x R_y$. The specific structure of our circuit counters this expectation. Two commuting properties remove most of the extra freedom that the additional $R_z$ usually provides. First, $R_z$ commutes with the encoding $M$: both are diagonal in the computational basis. Every $R_z$ rotation can therefore slide past every encoding layer. Second, $R_z$ commutes with the observable $sum_i sigma^z_i$, so the $R_z$ rotation closest to the measurement contributes nothing detectable. We expect `THREE_AXIS` to perform within seed noise of `TWO_AXIS`.
 
-  - Hypothesis 1 ($R_z$ commutation). Adding an $R_z$ rotation axis to the variational layer does not enlarge the reachable function family, because $R_z$ commutes with the diagonal IsingZZ encoding. Falsifier: `THREE_AXIS` consistently and significantly outperforms `TWO_AXIS` at matched depth and encoding mode.
-
-  - Hypothesis 2 ($R_x$ insufficiency). An $R_x$-only variational layer cannot convert encoding phases into measurable magnitudes; the model output is identically zero independent of the input graph. Falsifier: `ONE_AXIS` achieves non-trivial test accuracy at any depth or encoding mode.
-
-  - Encoding-mode sweep. The `FIXED` versus `VARIED` choice is included as a secondary axis. No sharp hypothesis is attached; the comparison documents whether trainable $gamma_j$ helps in practice.
-
-  Role: the two structural hypotheses together yield the "minimal sufficient ansatz" claim $R_x R_y$.
-
-  *Completion status.* Hypotheses drafted in `docs/research_questions.md` $section 4$ and `docs/rq4_analysis.md`. Condense to one paragraph in this chapter; the experimental specifics belong to Section 5.3.
-
-  *Visualisations/tables.* None in this chapter. RQ3 figures live in Section 5.3.
+#note[
+  The commutation argument is partial, not a full reduction. After commuting an $R_z$ through an encoding layer it sits between $R_x$ rotations of adjacent variational layers, where it no longer commutes with the surrounding gates. The claim therefore is "the extra $R_z$ degree of freedom contributes much less than parameter counting suggests", not "$R_x R_y R_z$ is mathematically equivalent to $R_x R_y$". The empirical observation is stronger than what the commutation argument alone can prove.
 ]
+
+*Falsifier.* `THREE_AXIS` consistently and significantly outperforms `TWO_AXIS` at matched depth and encoding mode.
+
+*Hypothesis 2 (params count).* Ignoring the commutation argument of H1, in general, more rotation axes should give better performance. We test the ordering:
+
+$
+  "acc"("ONE_AXIS") lt.eq "acc"("TWO_AXIS") lt.eq "acc"("THREE_AXIS")
+$
+
+*Falsifier.* The ordering is violated at matched depth and encoding mode.
+
+A secondary axis sweeps the encoding mode (`FIXED` versus `VARIED`) with no specific hypothesis other than the naive one: more parameters should give better performance. 
+
+*Role.* RQ3 explores how much the ansatz size and encoding matters for connectivity learning, and if the structural argument of Hypothesis 1 is supported by experiments.
 
 == RQ4: Comparison with the Classical Polynomial Baseline <sec:report-rq4-motivation>
 
-#inline-note[
-  *Subsection goal.* Frame the classical comparison as a test of inductive-bias benefit rather than expressivity. Originally RQ3.
+The project description asks for a comparison against a multivariate polynomial baseline with free coefficients. On binary adjacency inputs both the quantum model and the classical baseline at full degree $k = binom(q, 2)$ share the same function-class ceiling (@sec:report-theory-conclusions), so the comparison is not about expressivity. It is about whether the quantum model's structural inductive biases (permutation invariance from the shared-parameter ansatz, edge symmetry from the IsingZZ Hamiltonian) translate into better generalisation than an unconstrained baseline in the same function family.
 
-  *Content summary.* One paragraph with three pieces:
+*Hypothesis (sample efficiency).* At small training-set size $N$, the quantum model's inductive biases prevent it from overfitting to non-invariant features that the free-coefficient classical baseline can exploit. The quantum model should therefore reach higher test accuracy than the classical baseline in the data-scarce regime. *Falsifier.* Classical test accuracy matches or exceeds quantum test accuracy at small $N$.
 
-  - Setting. The classical baseline is a degree-$binom(q, 2)$ multivariate polynomial with free coefficients, spanning the entire target space $cal(A)_q$. The quantum model at $L >= L^*$ shares the same function-class ceiling but carries permutation invariance and edge symmetry as built-in inductive biases.
-
-  - Hypothesis 1 (sample efficiency). The quantum model's inductive biases produce better generalisation at small training-set size $N$. Falsifier: at small $N$, classical test accuracy matches or exceeds quantum.
-
-  - Hypothesis 2 (orbit completion / seed variance). For a permutation-equivariant model, every training graph implicitly labels its full isomorphism class. Variance across training-set draws at fixed $N$ should therefore be lower for the quantum model. Falsifier: variance across training-set seeds is comparable between the two models.
-
-  Role: closes the report by addressing the brief's literal comparison while reframing it as an inductive-bias test.
-
-  *Completion status.* Hypotheses drafted in `docs/rq3_specification.md` and `docs/rq3_theoretical_setup.md`. Note that the original RQ3 specification document was written before the renumbering and refers to this RQ as "RQ3"; treat the document content as RQ4 content.
-
-  *Visualisations/tables.* None in this chapter. RQ4 figures live in Section 5.4.
-]
+*Role.* RQ4 closes the report by answering the project description's literal comparison by reinterpretting it as a test of inductive bias rather than expressivity.

@@ -1,128 +1,146 @@
 #import "@preview/physica:0.9.8": *
 #import "@preview/drafting:0.2.2": *
+#import "notes.typ": note, side-note
 
 = Experiments and Results <sec:report-experiments>
 
-#inline-note[
-  *Chapter goal.* Carry out the four research questions defined in Section 4. Each subsection follows the four-step flow from `docs/theory_experiment_framing.md` $section 2.3$: state the theoretical prediction, specialise to the experimental setup, present the result, and discuss agreement.
-
-  *Length target.* Approximately 4.5 pages total. RQ2 and RQ4 are headline subsections with roughly 1.5 pages each; RQ3 takes one page; RQ1 takes half a page as calibration.
-
-  *Style.* Technical for the experimental design and results, narrative for the agreement discussion. Every plot must have its caption written in a way that the figure stands alone, per `docs/theory_experiment_framing.md` $section 5$.
-
-  *Cross-cutting conventions.* Mean and standard deviation are reported across seeds, never single-seed point estimates. Hard test accuracy is the headline metric in RQ2 and RQ3; uniform test accuracy is reported alongside for context. Where the hard distribution is essential to the finding, the methodological point is stated explicitly (per `docs/rq4_analysis.md` claim 4).
-]
+Each research question from @sec:report-rqs is presented here in the same framework: state the theoretical prediction, specialise it to the experimental configuration, present the result, and discuss agreement with the prediction. Mean and standard deviation across seeds are reported. The directory names referenced under each experiment match the layout of `results/` and can be matched to the notebooks `src/experiments.ipynb` and `src/classical_comparison_exp.ipynb` using the renumbering in @tab:rq-renumbering.
 
 == RQ1: Training Stability <sec:report-rq1>
 
-#inline-note[
-  *Subsection goal.* Quantify seed-to-seed standard deviation of final test accuracy under a fixed configuration. Use the result to justify the seed counts used in the remaining RQs.
+*Prediction.* RQ1 has no sharp theoretical prediction; it is a calibration step. The qualitative expectation is that seed-to-seed variance under a fixed configuration is small enough that a modest seed budget will suffice for the rest of the project.
 
-  *Content summary.* Four short pieces:
+*Setup.* One configuration is fixed and 15 initialisation seeds are run on it. The configuration is $q = 6$, dataset `n6_uniform`, ansatz `TWO_AXIS`, encoding mode `VARIED`, depth $L = 8$, 200 epochs, learning rate $0.05$ with $beta_2 = 0.99$. Each model is evaluated on the 1000-graph held-out test split of `n6_uniform`. Source: `results/rq7_n6_uniform_l8_20260513_003438` (originally RQ7 in the notebook).
 
-  + Theoretical prediction. None sharp; this is a calibration step. State the qualitative expectation that variance is small enough that a moderate seed count (3 to 5) suffices.
+*Result.* Final test accuracy across the 15 seeds is $0.946 plus.minus 0.018$ (range $0.916$ to $0.978$).
 
-  + Experimental specialisation. Fix one configuration ($q = 6$, `n6_uniform`, `TWO_AXIS`, `VARIED`, $L = 8$, 400 epochs, learning rate 0.05 with milestone at epoch 300). Run 10 seeds. Source experiment: `results/rq7_n6_uniform_l8_20260513_003438`.
-
-  + Result. Standard deviation of final test accuracy around 0.013 (from `docs/rq3_specification.md` recap). Report mean and SD across seeds.
-
-  + Discussion. Establish 3 to 5 seeds as adequate for effect sizes greater than approximately 0.03; flag that RQ3's tighter null-effect comparison uses 10 seeds for safety. Forward-reference the seed count actually used in each subsequent RQ.
-
-  *Completion status.* Experimental data exists in `results/rq7_n6_uniform_l8_20260513_003438`. No prose draft yet. Pull headline numbers from `docs/rq3_specification.md` $section "RQ7"$.
-
-  *Visualisations/tables.* One small figure plus one short table. Figure: per-seed final test accuracy as a strip plot or violin plot with the mean and SD overlaid. Table: configuration summary and the resulting (mean, SD). Both can be very compact; this subsection is at most half a page.
-]
+*Discussion.* The between-seed standard deviation of approximately $0.018$ is comfortably below the smallest effect sizes reported/predicted by the other research questions. Moreover, a budget of 5 seeds is reasonable. RQ3 uses 8 seeds for the tighter comparison.
 
 == RQ2: Depth Sweep <sec:report-rq2>
 
-#inline-note[
-  *Subsection goal.* Locate an empirical upper bound on $L^*$ for graph connectivity on $q = 6$ using the depth sweep evaluated on both `n6_uniform` and `n6_hard_test`. The headline result is the depth threshold visible on the hard distribution.
+*Prediction.* From @sec:report-theory-conclusions: the connectivity depth exists, the function class the model can represent grows with depth, and below the connectivity depth the model fits whatever low-degree proxy the training distribution offers. The uniform-$p$ training distribution makes edge count strongly informative of the connectivity label, but the hard test distribution (@sec:report-dataset) is constructed to remove that label correlation by matching edge-count marginals across classes. The depth threshold should therefore appear sharply on the hard distribution, with hard-test accuracy low at small depth and high above the threshold.
 
-  *Content summary.* Four pieces, expanded into roughly 1.5 pages:
+*Setup.* Two experiments contribute. The initial depth sweep `results/rq1_depth_sweep_20260513_030311` (originally RQ1) trained on `n4_complete`, `n6_uniform`, and `n8_uniform` with 3 seeds, $L in {1, 2, 3, 4, 6, 8, 12}$, 200 epochs. The follow-up `results/rq1_n6_deep_20260515_024705` retrains the $n = 6$ cells with 5 seeds, 400 epochs, and a learning-rate schedule (one $0.1 times$ step at epoch 300, $beta_2 = 0.99$) to stabilise the late-training jaggedness observed in the first run, and adds an evaluation on `n6_hard_test`. The key numbers below come from this second improved experiment.
 
-  + Theoretical prediction. Specialise the depth-threshold framing from `@sec:framing-depth-target` and the binq2 bound from $section 2.4$: there exists some $L^* lt.eq binom(q, 2) = 15$ above which $f^*$ lies in the reachable set; below $L^*$ the model can at best fit shortcuts on training-friendly distributions.
+*Result.* Uniform-test accuracy on `n6_uniform` is high at every depth: $0.945 plus.minus 0.000$ at $L = 1$ up to $0.962 plus.minus 0.014$ at $L = 12$, never dropping below $0.90$. Hard-test accuracy tells a very different story (@tab:rq2-depth, @fig:rq2-hard).
 
-  + Experimental specialisation. Depths $L in {1, 2, 3, 4, 6, 8, 12}$ on `n6_uniform`, evaluated on both `n6_uniform` and `n6_hard_test`. Standard ansatz `TWO_AXIS`, `VARIED`. Source experiments: `results/rq1_depth_sweep_20260513_030311` (initial sweep) and `results/rq1_n6_deep_20260515_024705` (extended training of the deep cells). State seed count and training epochs.
+#figure(
+  table(
+    columns: (auto, auto, auto, auto, auto),
+    align: (center, center, center, center, center),
+    table.header(
+      [$L$], [uniform mean $plus.minus$ SD], [hard mean $plus.minus$ SD], [hard min], [hard max],
+    ),
+    [1],  [$0.945 plus.minus 0.000$], [$0.432 plus.minus 0.000$], [$0.432$], [$0.432$],
+    [2],  [$0.932 plus.minus 0.005$], [$0.424 plus.minus 0.010$], [$0.412$], [$0.432$],
+    [3],  [$0.902 plus.minus 0.009$], [$0.388 plus.minus 0.040$], [$0.325$], [$0.435$],
+    [4],  [$0.931 plus.minus 0.021$], [$0.619 plus.minus 0.261$], [$0.407$], [$0.920$],
+    [6],  [$0.949 plus.minus 0.019$], [$0.552 plus.minus 0.232$], [$0.395$], [$0.963$],
+    [8],  [$0.935 plus.minus 0.013$], [$0.729 plus.minus 0.274$], [$0.393$], [$0.970$],
+    [12], [$0.962 plus.minus 0.014$], [$0.941 plus.minus 0.018$], [$0.922$], [$0.970$],
+  ),
+  caption: [Test accuracy versus depth on `n6_uniform` (uniform-$p$ test split) and `n6_hard_test`, across 5 initialisation seeds per depth. Uniform-test accuracy is uniformly high. Hard-test accuracy is below random for $L lt.eq 3$, transitional with high seed variance for $L in {4, 6, 8}$, and tightly clustered near $0.94$ at $L = 12$.]
+) <tab:rq2-depth>
 
-  + Result. Two findings, presented together:
+#figure(
+  image("figures/rq1_deep_accuracy_hard_test.png", width: 90%),
+  caption: [Hard-test accuracy on `n6_hard_test` as a function of depth $L$ on $q = 6$. Each point is the mean across 5 initialisation seeds, with a one-standard-deviation band. The shortcut regime ($L lt.eq 3$, below the random-guess line at $0.5$), the high-variance transition regime ($L in {4, 6, 8}$), and the tight high-accuracy regime ($L = 12$) are visible as three qualitatively distinct depths bands.]
+) <fig:rq2-hard>
 
-    - On `n6_uniform`, all depths reach $gt.eq 0.90$ test accuracy. Uniform-test accuracy does not distinguish shortcut learning from connectivity learning.
+*Discussion.* We can distinguish three regimes.
 
-    - On `n6_hard_test`, $L lt.eq 3$ scores below random ($tilde 0.40$-$0.43$); $L = 4$-$8$ is a high-variance transition regime; $L = 12$ reaches $tilde 0.94$ with tight seed clustering. Below-random scores are the signature of the edge-count shortcut anti-correlating with the true label on the matched distribution.
+The low-depth regime ($L in {1, 2, 3}$) sits at $0.39$-$0.43$ on the hard set, below the $0.5$ random-guess line. Seed variance is small and every seed converges to essentially the same outcome. The hard test distribution was constructed to be class-balanced and edge-count-matched, so a below-random score means the model's behaviour at low depth anti-aligns with the true label on this distribution. The model has not learned connectivity itself, only a low-degree proxy, not present in the hard distribution. The report does not directly test which specific proxy the model uses.
 
-  + Discussion. Below-random at low $L$ is the key finding; uniform-test accuracy alone would have hidden this. The empirical $L^*$ for $q = 6$ is between 4 and 12; the transition is gradual and seed-dependent. Discuss the polynomial-degree connection from $section 2.4$: low-$L$ models access edge-count-like features but not path-length-like features.
+The transition regime ($L in {4, 6, 8}$) shows hard-test accuracy averaging $0.55$ to $0.73$ but with large seed dispersion (SD of $0.23$-$0.27$, with individual seeds spanning $0.40$ to $0.97$). The seed dispersion is interesting: some seeds at $L = 4$ already exceed $0.90$ on the hard set, while others remain near the low-depth value. This is the qualitative shape that @sec:report-theory-conclusions allows for, with the optimiser sometimes finding the genuine-connectivity area and sometimes settling on the proxy.
 
-  *Completion status.* Experimental data complete. Analysis prose drafted in `docs/rq1_hard_test_analysis.md`; this document is the headline analysis source and most of the narrative can be lifted from it. No Typst draft yet.
+The true-connectivity regime ($L = 12$) reaches $0.941 plus.minus 0.018$ on the hard set, with all five seeds inside a $0.05$ band. The connectivity depth for $q = 6$ under this ansatz is therefore upper-bounded by 12. The lower bound is open in the sense that some seeds at $L = 4$ already reach the high accuracy, but no depth below 12 makes that outcome reliable across seeds.
 
-  *Visualisations/tables.*
+Uniform-test accuracy alone is insufficient to distinguish these three regimes: every depth scores above $0.90$ on `n6_uniform`. The hard test distribution is what makes the depth threshold visible. This is worth noting down: a model that looks well-trained on the natural test distribution can still be doing something qualitatively different from what the user expects.
 
-  - Headline figure: hard-test accuracy versus $L$ with seed mean and standard-deviation ribbon, with uniform-test accuracy overlaid as a second curve. The currently saved candidate is `rq1_deep_accuracy_hard_test.png` (project root). Move to `report/figures/` and regenerate if a cleaner version is needed.
-
-  - Loss-curve figure: per-$L$ loss curves with one curve per seed. Source: `results/rq1_n6_deep_20260515_024705/plots/rq1_deep_loss_curves_by_L.png` and `loss_curves_per_L_seeds.png` (project root). Choose one of the two for the report.
-
-  - Optional supplementary figure: error rate as a function of graph edge count at $L = 1$ versus $L = 12$, on `n6_uniform`. This is the direct evidence for the shortcut hypothesis suggested in `docs/rq1_hard_test_analysis.md` "What I'd actually do next" $section 1$. Not yet generated.
-]
+// Editorial note: the n4_complete and n8_uniform cells from the first depth sweep
+// are not reproduced here because they show uniform-test accuracy ≥0.9 at every
+// L for q=4 (where the universe is exhaustive) and qualitatively similar
+// non-discriminating behavior at q=8 with no hard-test counterpart. The q=6
+// data with the hard test is the only cell that produces an interpretable
+// result for the depth question.
 
 == RQ3: Ansatz and Encoding Strength <sec:report-rq3>
 
-#inline-note[
-  *Subsection goal.* Empirically test the $R_z$-commutation null and the $R_x$-only insufficiency claim. Synthesise the two findings into the minimal-sufficient-ansatz statement.
+*Prediction.* From @sec:report-rq3-motivation: H1 expects `THREE_AXIS` to be within seed noise of `TWO_AXIS`; H2 expects an ordering $"ONE_AXIS" lt.eq "TWO_AXIS" lt.eq "THREE_AXIS"$ in test accuracy.
 
-  *Content summary.* Five pieces, organised as recommended in `docs/rq4_analysis.md` $section "Section ordering recommendation"$:
+*Setup.* Source `results/rq4_ansatz_n6_20260516_021708` (originally RQ4 in the notebook). Training on `n6_uniform`, evaluated on both `n6_uniform` and `n6_hard_test`. Configuration grid: $L in {8, 12}$, ansatz $in {"ONE_AXIS", "TWO_AXIS", "THREE_AXIS"}$, encoding $in {"FIXED", "VARIED"}$, 8 initialisation seeds per cell, 400 epochs, learning rate $0.05$ with one $0.1 times$ step at epoch 300, $beta_2 = 0.99$. Total of 96 training runs and 192 test evaluations. The four ($L$, encoding) cells are inspected separately; the cleanest cell is $L = 12$ `VARIED`, where `TWO_AXIS` reliably converges across seeds.
 
-  + Theoretical prediction recap. Pointer back to $section 4.3$ for hypothesis statements; brief restatement here for self-containedness.
+*Result.* Hard-test accuracy by ansatz across the four ($L$, encoding) cells is given in @tab:rq3-hard.
 
-  + Experimental specialisation. Ansatzes ${"ONE_AXIS", "TWO_AXIS", "THREE_AXIS"}$ at $L in {8, 12}$ with encoding modes ${"FIXED", "VARIED"}$. Training: 400 epochs, learning rate 0.05 with step decay at epoch 300, $beta_2 = 0.99$, 10 seeds per cell. Source experiment: `results/rq4_ansatz_n6_20260516_021708`.
+#figure(
+  table(
+    columns: (auto, auto, auto, auto, auto),
+    align: (center, center, center, center, center),
+    table.header(
+      [$L$], [encoding], [`ONE_AXIS`], [`TWO_AXIS`], [`THREE_AXIS`],
+    ),
+    [8],  [`FIXED`],  [$0.506 plus.minus 0.016$], [$0.816 plus.minus 0.174$], [$0.787 plus.minus 0.226$],
+    [8],  [`VARIED`], [$0.518 plus.minus 0.046$], [$0.475 plus.minus 0.191$], [$0.793 plus.minus 0.221$],
+    [12], [`FIXED`],  [$0.516 plus.minus 0.020$], [$0.845 plus.minus 0.164$], [$0.821 plus.minus 0.157$],
+    [12], [`VARIED`], [$0.492 plus.minus 0.038$], [$0.909 plus.minus 0.050$], [$0.920 plus.minus 0.057$],
+  ),
+  caption: [Hard-test accuracy by ansatz across the four ($L$, encoding) cells. Mean $plus.minus$ standard deviation across 8 initialisation seeds.]
+) <tab:rq3-hard>
 
-  + Finding 1: $R_z$ commutation null at the clean cell. At $L = 12$, `VARIED`, `TWO_AXIS` and `THREE_AXIS` reach $0.91 plus.minus 0.04$ and $0.92 plus.minus 0.04$ respectively on the hard test set; $Delta_(R_z) = 0.01$ is well below seed noise. Cross-check at the other three cells; flag the $L = 8$ `VARIED` cell as an optimisation artifact rather than a representational gap.
+The pattern across cells is the same: `ONE_AXIS` sits at chance, and `TWO_AXIS` and `THREE_AXIS` are indistinguishable within seed noise. The empirical ordering is `ONE_AXIS` $lt.double$ `TWO_AXIS` $approx$ `THREE_AXIS`.
 
-  + Finding 2: $R_x$-only structural failure. Across all four (L, encoding) cells, `ONE_AXIS` predictions are at machine epsilon ($tilde 10^(-16)$), training loss flat at 1.0, accuracy at chance. Present the structural argument: $R_x$ on $ket(+)$ produces phase changes only, the diagonal encoding produces phase changes only, and $expval(sigma^z)$ depends on magnitudes only. Reference $section 2.4$.
+H1 ($R_z$ commutation) is supported. At the clean cell $L = 12$ `VARIED`, the gap $Delta_(R_z) = "acc"("THREE_AXIS") - "acc"("TWO_AXIS") = 0.011$ is well below the between seed standard deviation of $0.05$-$0.06$. The same null appears at $L = 12$ `FIXED` ($Delta_(R_z) = -0.024$) and $L = 8$ `FIXED` ($-0.029$). The $L = 8$ `VARIED` cell is an apparent exception ($Delta_(R_z) = 0.318$), but inspection of per-seed values shows that `TWO_AXIS` at this specific cell is bimodal: most seeds fall near $0.31$ on the hard set and a few reach $0.93$. The mean of $0.475$ therefore reflects optimisation failure in the lower mode rather than a representational gap. The cleanest cell ($L = 12$ `VARIED`) is the one in which `TWO_AXIS` succeeds reliably, and the null is sharp there.
 
-  + Synthesis. State the minimal-sufficient-ansatz claim: $R_y$ is the essential axis, $R_x$ provides the basis mixing $R_y$ leverages, $R_z$ is redundant. Note the 50% parameter increase from `TWO_AXIS` to `THREE_AXIS` with no detectable performance gain. Discuss the encoding-mode (`FIXED` vs `VARIED`) result briefly.
+H2 (ansatz width) is violated. The ordering is not monotone: `TWO_AXIS` is roughly tied with `THREE_AXIS` (consistent with H1), while `ONE_AXIS` is dramatically below both. `ONE_AXIS` hard-test accuracy is at chance in every cell ($0.49$ to $0.52$), and uniform-test accuracy is similarly stuck near $0.48$. The seed standard deviation is tiny ($0.02$-$0.05$): every initialisation produces essentially the same chance-level output. The gap between `ONE_AXIS` and `TWO_AXIS` is therefore much larger than parameter counting would suggest, and the gap between `TWO_AXIS` and `THREE_AXIS` is much smaller. The naive monotone hypothesis underestimates the first gap and overestimates the second.
 
-  *Completion status.* Experimental data complete. Analysis prose drafted in `docs/rq4_analysis.md` with explicit "DRAFT" and "NOTE" labels marking liftable text and editorial guidance. No Typst draft yet. Open TODOs from the analysis doc: verify L=8 VARIED bimodality histogram, confirm the affine bias $b$ for `ONE_AXIS` converges exactly to zero, optionally run `ONE_AXIS` at $L = 4$ for depth independence.
+The `FIXED` versus `VARIED` axis does not change the qualitative pattern. At $L = 12$ `TWO_AXIS` the `VARIED` mode is cleaner than `FIXED` (SD $0.050$ versus $0.164$ on the hard set); on the uniform-test split they are essentially indistinguishable ($0.952 plus.minus 0.012$ versus $0.951 plus.minus 0.016$). The encoding-mode effect appears as a training-stability effect rather than a function-class effect.
 
-  *Visualisations/tables.*
+*Discussion.* H1 was the predicted finding. H2 was a naive baseline that the experiment falsified in an asymmetric way. The two observations together motivate an experiment-informed structural analysis of `ONE_AXIS`: with $R_x$ as the only rotation axis and a diagonal encoding, the encoding's contribution to the state is only in phase, while the observable $expval(sigma^z)$ depends on computational basis states magnitudes. Adding $R_y$ is what allows encoding phases to become measurable magnitudes.
 
-  - Headline figure: 2x2 panel grid of hard-test accuracy by ansatz, faceted by $(L, "encoding")$. Already produced as part of the RQ4 experiment.
-
-  - `ONE_AXIS` smoking-gun figure: single-run training plot with three side-by-side panels (loss flat at 1.0, train accuracy at chance, predictions at $tilde 10^(-16)$). The $1 e^(-16)$ y-axis label is the critical visual evidence (per `docs/rq4_analysis.md`); the caption must flag it.
-
-  - Parameter-count table for $L = 12$: `ONE_AXIS` 72, `TWO_AXIS` 144, `THREE_AXIS` 216. Same table as in $section 3.3$; cross-reference instead of duplicating.
-
-  - Optional small inset: histogram of final loss values for `TWO_AXIS` at $L = 8$ `VARIED` to document the bimodality artifact.
+#note[
+  An additional smoking-gun figure for the `ONE_AXIS` failure would show a single training run with three side-by-side panels: training loss flat at 1.0, train accuracy flat at chance, and prediction values clustered around $10^(-16)$. Generated from any `ONE_AXIS` seed in `results/rq4_ansatz_n6_20260516_021708`. Not yet produced.
 ]
 
-== RQ4: Classical Comparison <sec:report-rq4>
+== RQ4: Comparison with the Classical Polynomial Baseline <sec:report-rq4>
 
-#inline-note[
-  *Subsection goal.* Compare the quantum model at $L = L^*$ against the classical degree-$binom(q, 2)$ polynomial baseline. Test the two inductive-bias hypotheses (sample efficiency, orbit completion) directly.
+*Prediction.* From @sec:report-derivation-binq2: on binary adjacency inputs, the classical baseline at full degree $k = binom(q, 2)$ and the quantum model at any sufficient depth share the same function-class domain. The comparison is therefore not about expressivity. The hypothesis stated in @sec:report-rq4-motivation is that the quantum model is more sample-efficient at small training-set size because permutation invariance and edge symmetry rule out non-invariant features the classical baseline can overfit to.
 
-  *Content summary.* Six pieces, expanded into roughly 1.5 pages:
+*Setup.* Source `results/rq4_classical_vs_quantum_20260521_005746` (originally RQ3 in the notebook `src/classical_comparison_exp.ipynb`). Two cells were planned:
 
-  + Why matched degree is degenerate. On binary inputs both models share the same function-class ceiling $cal(A)_q$ (by $section 2.4$). Matched-degree comparison at $k = L < binom(q, 2)$ pits a sub-maximal classical model against a quantum model already at the ceiling. The right comparison fixes the classical model at full degree.
+- $q = 4$, evaluated on both the prefix's own test set (a balanced 16-graph subset of the universe) and on the full 64-graph universe `n4_complete`. Quantum: `TWO_AXIS`, `VARIED`, $L = 6$, 200 epochs, 5 initialisation seeds. Classical: degree $k = binom(4, 2) = 6$, 64 free coefficients, single closed-form least-squares fit per training-set size. Training-set sizes $N in {4, 8, 16, 32}$.
 
-  + Experimental design. Quantum: `TWO_AXIS`, `FIXED`, $L$ at the value identified by RQ2 as sufficient (likely $L = 12$ for $q = 6$). Classical: degree $k = binom(q, 2)$ multilinear polynomial with free coefficients. Datasets: `n4_complete` (overfitting probe with train $=$ test) and `n6_uniform` (sample-efficiency probe with `n6_samples` family). Training: 5 seeds for the quantum side per `docs/rq3_specification.md`; classical training scheme not yet finalised.
+- $q = 6$, planned identically with $L = 12$ and $N in {20, 40, 80, 160, 320, 400}$.
 
-  + Hypothesis 1 (sample efficiency). Test accuracy at small $N$: quantum should exceed classical when training data is scarce.
+The $q = 4$ cell completed. The $q = 6$ cell was not completed because the $L = 12$ quantum runs at 400 epochs were not achievable by available compute power. Only the $q = 4$ cell is presented below.
 
-  + Hypothesis 2 (orbit completion). Variance across training-set draws at fixed $N$: quantum should be lower.
+#note[
+  The $q = 6$ cell is needed to test H1 and H2 in the regime that the rest of the report works in. The classical baseline is cheap (one linear solve) and the dataset prefixes already exist; only the quantum runs are blocking. Cost estimate: $6 N times 5 "seeds" times 8 "h" approx 240$ core-hours.
+]
 
-  + Supplementary sweep. Classical at $k in {1, ..., binom(q, 2)}$ at one fixed $N$ to verify the prediction from $section 2.4$ that test accuracy improves with $k$ and saturates at $k = binom(q, 2)$.
+*Result: $q = 4$ on the full universe `n4_complete`.* @tab:rq4-n4 reports the test accuracy on the full 64-graph universe at each training-set size, for the quantum mean across 5 initialisation seeds and the deterministic classical fit.
 
-  + Discussion. Map findings back to inductive biases B1 (permutation invariance), B2 (edge symmetry, shared by both), B3 (restriction inside the symmetric subspace). State which prediction held and which did not.
+#figure(
+  table(
+    columns: (auto, auto, auto),
+    align: (center, center, center),
+    table.header([$N$], [classical], [quantum mean $plus.minus$ SD]),
+    [4],  [$0.625$], [$0.809 plus.minus 0.111$],
+    [8],  [$0.703$], [$0.856 plus.minus 0.113$],
+    [16], [$0.672$], [$0.950 plus.minus 0.028$],
+    [32], [$0.812$], [$0.991 plus.minus 0.021$],
+  ),
+  caption: [Test accuracy on `n4_complete` (full 64-graph universe) versus training-set size $N$, at $q = 4$. The quantum model uses `TWO_AXIS` `VARIED` $L = 6$, mean and standard deviation across 5 initialisation seeds. The classical model is the degree-6 polynomial with closed-form least-squares fit. Its result is deterministic given the training set.]
+) <tab:rq4-n4>
 
-  *Completion status.* Theoretical framing drafted in `report/rq3_report_excerpts.typ` $section "5.4. RQ3"$. The classical baseline implementation exists per `CLAUDE.md` $section 11$ open work ("Build the classical polynomial-regression baseline for RQ3"); a recent commit (`8077b5d Add classical polynomial baseline...`) indicates code is in place. Experimental results: `results/rq4_classical_vs_quantum_20260521_005746` is the candidate; verify it contains the planned sweeps before writing. Drafted reframing prose is in `report/rq3_report_excerpts.typ` $section 5.4.1$ and $section 5.4.2$; move into this file as $5.4.1$ and $5.4.2$. Decision still open: classical optimiser, epoch budget, seed count; see `docs/rq3_specification.md` "Remaining details".
+@fig:rq4-n4 shows the same data in a visual way. The qualitative picture is identical.
 
-  *Visualisations/tables.*
+#figure(
+  image("figures/n4_samples.png", width: 85%),
+  caption: [Test accuracy versus training-set size $N$ for the quantum model (mean $plus.minus$ SD across 5 initialisation seeds) and the classical degree-6 polynomial baseline (deterministic). $q = 4$, evaluation on the prefix's own balanced 16-graph test split. The quantum model dominates the classical baseline across the full range of $N$, with the gap largest in the low data density regime.]
+) <fig:rq4-n4>
 
-  - T1 figure (orbit completion on $n = 4$): categorical bar chart of test accuracy on the held-out graphs, one cluster per depth $L in {1, 2, 3, 4}$, two bars per cluster (quantum vs classical), error bars across seeds. From `docs/rq3_theoretical_setup.md` $section "Editorial note on figures"$.
+*Discussion.* The quantum model dominates the classical baseline across the entire $N$ range at $q = 4$. On the full universe, the gap is approximately 18 accuracy points at $N = 4$, 15 points at $N = 8$, 28 points at $N = 16$, and 18 points at $N = 32$. The quantum model is essentially perfect on the full universe at $N = 32$ ($0.991 plus.minus 0.021$, half the universe seen during training), while the classical baseline reaches only $0.812$ on the same setting. The sample-efficiency hypothesis is empirically supported at $q = 4$. The standard deviations reported are across initialisation seeds at a fixed pool prefix, not across independent training-set draws; the experiment is therefore silent on how much of the gap is robust to the choice of training set itself.
 
-  - T2 figure (sample efficiency): line plot of test accuracy versus depth, two lines (quantum vs classical), training-set seed mean plus/minus SD across 5 draws.
-
-  - T3 figure (3-edge stratum): per-class error breakdown on the 3-edge stratum ($P_4$, $K_(1, 3)$, triangle plus isolated). The classical edge-count-shortcut model fails only on triangle plus isolated; a true-connectivity model is balanced.
-
-  - Optional: `n4_samples.png` (in `results/rq4_classical_vs_quantum_20260521_005746/plots/`) as a starting visual; inspect and decide whether to keep or regenerate.
-
-  - Table: parameter counts of both models at each $L$ in the comparison.
+#note[
+  Scope statement to make explicit: the $q = 4$ result is a single cell, not the experiment that the brief and the original specification call for. The headline RQ4 finding (a clean quantum-versus-classical comparison at $q = 6$, where the depth threshold from RQ2 establishes the operating depth) is missing. The conclusions chapter should phrase the RQ4 result accordingly, as a partial result that points in the predicted direction at $q = 4$ but does not close out the question for the size regime the rest of the report studies.
 ]
