@@ -64,7 +64,7 @@ independent of $M$. For each fixed $bold(i)$ the coefficient $alpha_(bold(i))$ i
 
 The previous subsection bounds $h_k (M)$ by a polynomial of degree $k$ in the entries of $M$. The natural follow-up question is how far inside that polynomial space the model can actually reach. We compare two counts: the number of trainable parameters of the model, and the dimension of the ambient polynomial space.
 
-Both $M$ and the variational matrices $W_j$ are unitary, so each lives in the unitary group $U(d)$. As a real manifold, $U(d)$ has dimension $d^2$: an arbitrary $d times d$ complex matrix has $2 d^2$ real entries, and the unitarity condition $W^dagger W = bb(1)$ imposes $d^2$ independent real constraints, leaving $d^2$ real degrees of freedom. Each $W_j$ therefore contributes at most $d^2$ real parameters, and with $k$ independent layers the ideal model has $d^2 dot k$ trainable real parameters. The experimental ansatz restricts each $W_j$ to a tensor product of single-qubit rotations with shared parameters across qubits, so its trainable count is far below this bound. The bound on the ideal model is therefore a very loose upper bound on the experimental setting.
+Both $M$ and the variational matrices $W_j$ are unitary, so each lives in the unitary group $U(d)$. $U(d)$ has dimension $d^2$: an arbitrary $d times d$ complex matrix has $2 d^2$ real entries, and the unitarity condition $W^dagger W = bb(1)$ imposes $d^2$ independent real constraints, leaving $d^2$ real degrees of freedom. Each $W_j$ therefore contributes at most $d^2$ real parameters, and with $k$ independent layers the ideal model has $d^2 dot k$ trainable real parameters. The experimental ansatz restricts each $W_j$ to a tensor product of single-qubit rotations with shared parameters across qubits, so its trainable count is far below this bound. The bound on the ideal model is therefore a very loose upper bound on the experimental setting.
 
 For the ambient polynomial space, $M$ as a unitary matrix also has $d^2$ real degrees of freedom. The space $cal(P)_(k, d^2)$ of polynomials of total degree $k$ in $d^2$ real variables has dimension
 
@@ -72,7 +72,7 @@ $
   dim cal(P)_(k, d^2) = binom(d^2 + k - 1, k)
 $
 
-by the stars-and-bars argument. Restricting the polynomial domain from $bb(R)^(d^2)$ to the unitary manifold $U(d)$ can only make the function space smaller, so this expression is an upper bound on the dimension of polynomial functions of degree $k$ that the circuit can ever realise.
+by the stars-and-bars argument. Restricting the polynomial domain from $bb(R)^(d^2)$ to the unitary $U(d)$ can only make the function space smaller, so this expression is an upper bound on the dimension of polynomial functions of degree $k$ that the circuit can ever realise.
 
 === Conclusion on expressivity
 
@@ -168,9 +168,9 @@ where $S$ ranges over subsets of the $binom(q, 2)$ edge pairs. Each monomial is 
     [Independent real DOF of $M$ (unitary)], [$d^2 = 4^q = 256$],
     [Polynomial degree of $h_k$ in $A$], [at most $binom(q, 2) = 6$],
     [Polynomial degree of $h_k$ in $M$], [$k = L$],
-    [Monomials in $cal(P)_(k, d^2)$ at $k = 2$], [$binom(d^2 + 1, 2) = 32,896$],
+    [Monomials in $cal(P)_(k, d^2)$ at $k = 2$], [$binom(d^2 + k - 1, k) = 32,896$],
   ),
-  caption: [Dimensionality comparison for the circuit output $h_k (M(A))$ viewed as a polynomial in the unitary $M$ versus the binary adjacency matrix $A$, at $q = 4$. Restricting the input from an arbitrary $d times d$ unitary to a binary adjacency matrix collapses the ambient space from tens of thousands of monomials down to a fixed function class on six bits.]
+  caption: [Dimensionality comparison for the circuit output $h_k (M(A))$ viewed as a polynomial in the unitary $M$ versus the binary adjacency matrix $A$, at $q = 4$. Restricting the input from an arbitrary $d times d$ unitary to a binary adjacency matrix collapses the ambient space from tens of thousands of monomials down to a function class on six binary parameters.]
 ) <tab:encoding-degree-summary>
 
 == Conclusions <sec:report-theory-conclusions>
