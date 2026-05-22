@@ -29,6 +29,11 @@ These are the documents that should be used for reference on how to write the re
 
 + `report/` - contains only Typst documents, this is where the report is constructed.
 
++ `src/` contains the experiment code in python.
+
++ `data/` contains generated data sets.
+
++ `results/` has the result experiments. You can find plots under `results/<some-exp>/plots/`.
 
 
 == Notation <sec:notation>
@@ -65,30 +70,15 @@ $k = L$ - tie established by Theory Question 1
 
 === Function spaces <sec:notation-function-spaces>
 
-$cal(P)_(k, d)$ - ambient space: multivariate polynomials of degree $k$ in the $d times d$ total or $d$ diagonal non-zero entries of $M$
+$cal(P)_(k, d)$ - ambient space: multivariate polynomials of degree $k$ in the $d times d$ total or $d$ diagonal non-zero entries of $M$. Used in @sec:report-theory-q2 to bound the parameter-count argument.
 
-$cal(A)_q$ - target space: multivariate polynomials on ${0, 1}^(binom(q, 2))$, dimension $2^(binom(q, 2))$
+$cal(A)_q$ - the space of real-valued functions on ${0, 1}^(binom(q, 2))$, dimension $2^(binom(q, 2))$. Used in @sec:report-derivation-binq2 as the function-class ceiling on binary adjacency inputs.
 
-$cal(F)_(Theta_"ideal")^((L))$ - reachable set with arbitrary $W_j$, parameters $Theta_"ideal"$ (Theory Question 2 setting)
+The report does not maintain a separate symbol for the model's reachable set of functions at depth $L$. Where the discussion needs to refer to the set of functions the model can produce at a given depth, it does so in words ("the set of graph functions reachable by the depth-$L$ model"). Avoiding the formal symbol keeps the experimental discussion qualitative.
 
-$cal(F)_(Theta_"exp")^((L))$ - reachable set with the restricted ansatz, parameters $Theta_"exp"$ (experimental setting)
+=== Connectivity depth <sec:notation-connectivity-depth>
 
-The inclusion structure on binary inputs is
-
-$
-  cal(F)_(Theta_"exp")^((L)) subset.eq cal(F)_(Theta_"ideal")^((L)) subset.eq cal(A)_q quad "for all" L >= 1
-$
-
-with both reachable sets weakly monotone in $L$. Where context makes the distinction unambiguous, the subscript is omitted and $cal(F)_Theta^((L))$ is used.
-
-
-=== Targets and operating depths <sec:notation-targets-depths>
-
-$f^*$ - target function: graph connectivity indicator, space $f^* in cal(A)_q$
-
-$L^*$ - smallest $L$ such that $f^* in cal(F)_(Theta_"exp")^((L))$
-
-$L^*$ is ansatz-dependent and has no closed form; upper bounds on $L^*$ are obtained empirically as the depths at which the model achieves high accuracy on the hard test distribution.
+The report refers informally to the _connectivity depth_: the smallest depth at which the model can represent the graph-connectivity function. The connectivity depth depends on the choice of ansatz and has no closed-form expression. The experiments in RQ2 measure upper bounds on it. We do not introduce a single-letter symbol for this quantity, since the experimental claims about it are qualitative throughout.
 
 == Theoretical Framing <sec:framing>
 
@@ -100,32 +90,26 @@ These nine framing points anchor every theoretical claim in the report. Each lat
 
 + The circuit output is a multivariate polynomial of degree at most $binom(q, 2)$ in the entries of $A$, for all $L$. *Established in* @sec:report-derivation-binq2.
 
-+ The classical baseline $h_k(A)$ at $k = binom(q, 2)$ spans the full target space $cal(A)_q$. The quantum model is, for any $L$, a subset of $cal(A)_q$.
++ The classical baseline at degree $k = binom(q, 2)$ spans the full target space $cal(A)_q$. The quantum model, at any depth, only ever reaches a subset of $cal(A)_q$.
 
 === Parameter and expressivity hierarchy <sec:framing-hierarchy>
 
 #enum(start: 4)[
-  Parameter counts and expressivity nest as
-
-  $
-    "experimental" cal(F)_(Theta_"exp")^((L)) subset.eq "ideal" cal(F)_(Theta_"ideal")^((L)) subset.eq cal(P)_(k, d)
-  $
-
-  The ambient space $cal(P)_(k, d)$ grows combinatorially in $k$. The ideal reachable set $cal(F)_(Theta_"ideal")^((L))$ has parameter count linear in $L$ (the $W_j$ are arbitrary unitaries). The experimental reachable set $cal(F)_(Theta_"exp")^((L))$ has parameter count linear in $L$ with additional structural restrictions.
+  The ambient space $cal(P)_(k, d)$ from @sec:report-theory-q2 grows combinatorially in $k$, while the parameter count of the model grows only linearly in the depth $L$. The experimental ansatz further restricts each variational layer to a small handful of shared parameters, narrowing this gap further. The model is therefore far from filling its ambient space, and the gap widens with depth.
 ][
-  The number of layers $L$ controls the parameter count of the quantum model linearly. More layers means more freedom to choose coefficients of the polynomial in $A$, so the reachable set $cal(F)_Theta^((L))$ weakly grows with $L$.
+  Within these constraints, more layers means more freedom to choose coefficients of the polynomial in $A$. The set of graph functions the model can represent weakly grows with $L$.
 ][
-  The ambient space $cal(P)_(k, d)$ grows combinatorially with $k$, but this growth does not propagate to the operationally relevant space. On binary inputs, the function class is bounded by $cal(A)_q$, fixed and independent of $L$.
+  This growth has a ceiling. On binary inputs, the set of representable graph functions is bounded by $cal(A)_q$, fixed and independent of $L$. Combinatorial growth in the ambient polynomial space does not propagate to the operationally relevant function class.
 ]
 
 === Depth-target structure <sec:framing-depth-target>
 
 #enum(start: 7)[
-  The operating depth $L^*$ is the smallest depth at which $f^*$ lies in the reachable set $cal(F)_(Theta_"exp")^((L))$. The reachable set is bounded above by $cal(A)_q$, so the ceiling on the function class is finite, but the report does not separately track the depth at which this ceiling is reached, since the experiments measure bounds on $L^*$ rather than on full-space coverage.
+  There is a smallest depth at which the model can represent the graph-connectivity function (the _connectivity depth_, @sec:notation-connectivity-depth). The function-class ceiling on binary inputs is finite, so this depth exists, but the report does not separately track the depth at which the ceiling itself is reached. The experiments measure upper bounds on the connectivity depth, not full-space coverage.
 ][
-  A function being in the reachable set is necessary but not sufficient for the optimizer to find it. The report distinguishes "the model can in principle realize $f$" from "the optimizer reliably finds parameters realizing $f$." Empirical accuracy at $L$ bounds $L^*$ given the optimizer used; it does not directly measure $L^*$ as a pure property of the function class.
+  A function being representable does not mean the optimizer can find it. The report distinguishes "the model can in principle realize a function" from "the optimizer reliably finds parameters realizing it." Empirical accuracy at depth $L$ bounds the connectivity depth from above given the optimizer used; it does not directly measure it as a pure property of the model class.
 ][
-  The classical-quantum comparison is not about expressivity. Both models share the ceiling $cal(A)_q$. The comparison axes are which subset is reached, how the parameterization affects optimization, and how generalization scales with training set size.
+  The classical-quantum comparison is not about expressivity. Both models share the ceiling $cal(A)_q$. The comparison axes are which subset is actually reached, how the parameterization affects optimization, and how generalization scales with training set size.
 ]
 
 == Research Questions <sec:rqs>
@@ -140,7 +124,7 @@ These nine framing points anchor every theoretical claim in the report. Each lat
 
 === RQ2: Effect of Circuit Depth <sec:rq2-overview>
 
-*Originally RQ1.* Sweeps $L$ and measures test accuracy. Locates upper and lower bounds on $L^*$ for graph connectivity. Hard test distribution removes the edge-count shortcut to isolate the depth threshold.
+*Originally RQ1.* Sweeps $L$ and measures test accuracy. Locates an upper bound on the connectivity depth for graph connectivity. Hard test distribution removes the edge-count shortcut to isolate the depth threshold.
 
 === RQ3: Ansatz and Encoding-Strength Comparison <sec:rq3-overview>
 
@@ -148,7 +132,7 @@ These nine framing points anchor every theoretical claim in the report. Each lat
 
 === RQ4: Comparison with the Classical Polynomial Baseline <sec:rq4-overview>
 
-*Originally RQ3.* Compares the quantum model with $L >= L^*$ against a classical degree-$binom(q, 2)$ multivariate polynomial baseline that spans $cal(A)_q$. Tests whether the quantum model's structural inductive biases produce better generalization than an unconstrained baseline at maximal expressivity.
+*Originally RQ3.* Compares the quantum model at a depth large enough to represent connectivity against a classical degree-$binom(q, 2)$ multivariate polynomial baseline that spans $cal(A)_q$. Tests whether the quantum model's structural inductive biases produce better generalization than an unconstrained baseline at maximal expressivity.
 
 === Renumbering and Out-of-Scope Questions <sec:rqs-out-of-scope>
 
@@ -208,15 +192,15 @@ The six-step derivation establishing that the circuit output has degree at most 
   Already drafted in the #link("file://./rq4-excerpts.typ")[RQ4 excerpts document]. Move into Section 2 as 2.4. Renumber from the original §2.2 placement once the parent document is assembled.
 ]
 
-==== 2.5. Synthesis: Reachable Set, Operating Depths, and the Comparison Axis <sec:report-theory-synthesis>
+==== 2.5. Conclusions <sec:report-theory-conclusions>
 
 Ties the four preceding subsections into a single coherent picture.
 
 Key content:
 
 - The ambient space $cal(P)_(k, n)$ from §2.2 overcounts when restricted to binary inputs. The relevant ceiling on binary inputs is $cal(A)_q$, established in §2.4.
-- Within $cal(A)_q$, the reachable set $cal(F)_Theta^((L))$ is depth-dependent and weakly monotone in $L$.
-- The operating depth $L^*$ organizes the empirical program for RQ2. Ansatz-dependent, with empirical upper bounds from experiments.
+- Within that ceiling, the set of graph functions the model can represent grows with depth.
+- The connectivity depth (the smallest depth at which the model can represent connectivity) organises the empirical program for RQ2. Ansatz-dependent, with empirical upper bounds from experiments.
 - The representational-vs-optimization distinction (Framing Point 8).
 - What the experiments will and will not measure (bounded-claims paragraph).
 
@@ -273,7 +257,7 @@ MSE loss with affine rescaling, PyTorch automatic differentiation, gradient comp
 ==== 5.2. RQ2: Depth Sweep <sec:report-rq2>
 
 #inline-note[
-  Allocate roughly 1.5 pages. Hard test distribution and the depth threshold $L^*$ are the headline results. Two plots expected: hard-test accuracy versus $L$, and seed variance versus $L$.
+  Allocate roughly 1.5 pages. Hard test distribution and the empirical bound on the connectivity depth are the headline results. Two plots expected: hard-test accuracy versus $L$, and seed variance versus $L$.
 ]
 
 ==== 5.3. RQ3: Ansatz and Encoding Strength <sec:report-rq3>
@@ -298,7 +282,7 @@ MSE loss with affine rescaling, PyTorch automatic differentiation, gradient comp
 
 Specific content:
 
-- Empirical upper bound on $L^*$ from RQ2.
+- Empirical upper bound on the connectivity depth from RQ2.
 - Empirical support for or against the $R_z$-commutation and $R_x$-only-insufficiency arguments from RQ3.
 - Sample-efficiency and orbit-completion findings from RQ4 against the framing point on parameterization (Framing Point 9).
 - Discussion of the representational-vs-optimization distinction (Framing Point 8) where it appears empirically. RQ2's high-variance regime at intermediate $L$ is the natural candidate.
