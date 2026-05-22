@@ -53,6 +53,10 @@
   #v(0.2em)
 
   #text(size: 10pt, style: "italic")[Applied Quantum Algorithms Mini-Project 2026]
+
+  #v(0.3em)
+
+  #text(size: 10pt)[Source code: #link("https://github.com/BlazuLyda/qml_graph_connectivity")]
 ]
 
 #v(1em)

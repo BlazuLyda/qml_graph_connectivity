@@ -12,11 +12,10 @@
   the docs index in §13 for detail.
 - Avoid using line breaks at all inside paragraphs to split long lines. Long lines are split automatically by the editor by using word wrap. Don't split lines in any .md and .typ file. Only split line in source code files.
 - **Source-of-truth precedence when something disagrees:**
+  the compiled report (`report.pdf`) and its sources in `report/` >
   source code > `results/` and `datasets/` > recent analysis docs
-  (`rq1_hard_test_analysis.md`, `rq4_analysis.md`, `rq3_specification.md`)
-  > this `CLAUDE.md` > older docs (`experiment_plan.md`,
-  `research_questions.md`, `data_gen_refactor.md`,
-  `experiment_orchestration.md`).
+  (`rq1_hard_test_analysis.md`, `rq4_analysis.md`, `rq3_specification.md`,
+  `rq3_theoretical_setup.md`) > this `CLAUDE.md` > `research_questions.md`.
 - **Python interpreter:** always invoke
   `/home/blaze/.venvs/pennylane/bin/python3` (the project virtualenv).
 
@@ -128,7 +127,7 @@ The expectation value is a generalized multivariate Fourier series in
 the adjacency entries; increasing depth expands the reachable frequency
 spectrum. Permutation equivariance follows because $M$ depends only on
 the edge set, $W_j$ uses shared parameters, and the observable is
-symmetric in the qubit index. See `report/theoretical.typ` for the full
+symmetric in the qubit index. See `report/02_theory.typ` for the full
 write-up.
 
 ## 4. Training
@@ -263,9 +262,18 @@ project_root/
 |                #   test_<run_id>.json
 |                #   plots/<name>.svg
 |
-|-- report/
-|   |-- theoretical.typ
-|   `-- training.typ
+|-- report/                   # compiled to ../report.pdf
+|   |-- report.typ            # main file, includes the chapter files
+|   |-- 01_problem_statement.typ
+|   |-- 02_theory.typ
+|   |-- 03_setup.typ
+|   |-- 04_research_questions.typ
+|   |-- 05_experiments.typ
+|   |-- 06_discussion.typ
+|   |-- 07_summary.typ
+|   |-- notes.typ             # draft-mode editorial-note helpers
+|   |-- references.bib
+|   `-- figures/              # PNGs embedded in the report
 |
 `-- docs/        # see §13 for the index and outdated-flag
 ```
@@ -566,14 +574,14 @@ No RQ has reached "report section ready" yet.
 - **Data generation:** finalized.
 - **Experiment orchestration:** finalized (`run_experiment` supports
   resume, soft-fail per run, optional process-pool parallelism).
-- **Report:** only the theoretical questions and the
-  circuit-construction/loss/gradient parts of the training setup are
-  drafted (`report/theoretical.typ`, `report/training.typ`). The
-  experimental sections (RQ1, RQ4, RQ3, RQ7) are not yet written.
+- **Classical baseline:** finalized (`src/classical.py`).
+- **Report:** drafted across the seven chapter files under `report/`
+  and compiled to `report.pdf` at the project root.
 - **Open work:**
-  - Build the classical polynomial-regression baseline for RQ3.
-  - Write the experimental sections of the report, drawing on the
-    analysis docs (§13).
+  - Complete the RQ4 quantum-vs-classical sweep at $q = 6$ (descoped
+    due to compute cost; see report §5.4 and §6.2).
+  - Per-graph error analysis of which graphs the $L = 12$ model
+    misclassifies on `n6_hard_test`.
 
 ## 12. Notebook (`experiments.ipynb`) layout
 
@@ -583,28 +591,16 @@ unaware of which RQ they are serving.
 
 ## 13. Index of `docs/`
 
-Marked **current** if the content reflects the present codebase / state
-of work, **partial** if mostly current but with stale specifics, and
-**outdated** if it documents an earlier design or plan.
+All docs listed here reflect the present state of work. Outdated
+planning notes (`experiment_plan.md`, `data_gen_refactor.md`,
+`experiment_orchestration.md`) were removed once their content was
+absorbed into the source code or this `CLAUDE.md`.
 
-| Doc                            | Status   | What it covers                                                            |
-| ------------------------------ | -------- | ------------------------------------------------------------------------- |
-| `rq1_hard_test_analysis.md`    | current  | RQ1 reframing around the hard test set; the "edge-count shortcut" story.  |
-| `rq4_analysis.md`              | current  | RQ4 findings: $R_z$ redundancy and `ONE_AXIS` structural failure.         |
-| `rq3_specification.md`         | current  | Plan for the classical-baseline comparison (RQ3). Not yet implemented.    |
-| `theory_experiment_framing.md` | current  | Editorial guidance on connecting theory to experiments. Style-only.       |
-| `research_questions.md`        | current  | Refactored to match the current RQ's framing. Only theory, no technicals. |
-| `experiment_plan.md`           | outdated | Schedule + parameter budgets. Datasets and runtime targets superseded.    |
-| `data_gen_refactor.md`         | outdated | Historical refactor spec; the refactor it specifies has been completed.   |
-| `experiment_orchestration.md`  | outdated | Historical design spec for `exp_utils`; the design has been implemented.  |
-
-When updating any "outdated" doc, prefer to:
-
-1. Either delete it (if the information now lives in source / this
-   CLAUDE.md / the current analysis docs), or
-2. Reduce it to a short historical-context note pointing at the current
-   source of truth.
-
-Do not silently rewrite an outdated doc in place: if it is being
-preserved for historical context, leave it; if it is being replaced,
-remove the contents and link to the replacement.
+| Doc                            | What it covers                                                            |
+| ------------------------------ | ------------------------------------------------------------------------- |
+| `rq1_hard_test_analysis.md`    | RQ1 reframing around the hard test set; the "edge-count shortcut" story.  |
+| `rq4_analysis.md`              | RQ4 findings: $R_z$ redundancy and `ONE_AXIS` structural failure.         |
+| `rq3_specification.md`         | Plan for the classical-baseline comparison (RQ3).                         |
+| `rq3_theoretical_setup.md`     | RQ3 theoretical setup at $q = 4$: the universe, inductive biases, hypotheses. |
+| `theory_experiment_framing.md` | Editorial guidance on connecting theory to experiments. Style-only.       |
+| `research_questions.md`        | Refactored to match the current RQ framing. Theory only, no technicals.   |

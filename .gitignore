@@ -3,3 +3,7 @@
 
 # Until project is mature ignore results and datasets
 docs/
+
+# Typst build artifact inside report/; the canonical PDF is report.pdf
+# at the project root.
+report/report.pdf
